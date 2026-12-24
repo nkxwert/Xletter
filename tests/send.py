@@ -22,6 +22,8 @@ with sync_playwright() as p:
  if len(sys.argv)==1:
   t.tap('#share');t.wait_for_selector('#nativeShare');t.tap('#nativeShare')
   assert t.evaluate('window.sent')==t.input_value('#link')
-  t.tap('#sharing .close')
+  t.tap('#sharing .close');t.wait_for_selector('#hero')
+  assert t.url.endswith('/') and t.is_hidden('#studio')
+  t.tap('#hero .red')
  t.tap('#next');t.wait_for_selector('#share')
  assert t.inner_text('#share')=='보내기'

@@ -20,7 +20,7 @@ with sync_playwright() as p:
  assert t.locator('#sendNotice').bounding_box()['y']>t.locator('#captcha').bounding_box()['y']
  for btn in ['#terms','#privacy']:
   t.click(btn);t.click('.postOffice .close')
- t.click('#sharing .close');assert not posts
+ t.click('#sharing .close');assert not posts and t.is_visible('#studio')
  t.click('#share');t.wait_for_selector('#captcha');t.evaluate("options['error-callback']()")
  t.wait_for_selector('#retry');assert not posts
  t.emulate_media(reduced_motion='no-preference')

@@ -77,19 +77,29 @@
 #adjust label{display:grid;gap:3px;text-align:center}
 #adjust input{width:min(23vw,95px)}
 #sheet textarea{width:calc(100% - 104px);height:calc(100% - 128px)}
-#studio #opening{position:absolute;inset:0;background:#051933;z-index:100;width:100%;height:100%;animation:away 1.55s both;perspective:1000px}
-#opening span{position:relative;width:min(66vw,380px);aspect-ratio:1.55;border-radius:6px;background:#b89669;box-shadow:0 20px 50px #0006;animation:arrive 1.55s both;transform-style:preserve-3d}
-#opening span:before,#opening span:after,#opening b{content:'';position:absolute;inset:0;border-radius:6px}
-#opening b{background:#fff8e3;inset:6%;animation:pull 1.5s both}
-#opening span:before{background:linear-gradient(32deg,#e6bd82,#fff3d2);clip-path:polygon(0 0,50% 51%,100% 0,100% 100%,0 100%);z-index:1}
-#opening span:after{background:linear-gradient(#fff5d8,#e3b678);clip-path:polygon(0 0,100% 0,50% 60%);transform-origin:top;animation:unfold 1.45s both;z-index:2}
-#opening em{position:absolute;top:50%;left:50%;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;background:#96212c;color:#ffe3a4;font-size:28px;width:55px;height:55px;box-shadow:0 3px 8px #0005,inset 0 0 0 4px #ba3639;z-index:3;animation:sealOff 1.4s both}
 @keyframes slide{from{opacity:0;translate:0 -10px}}
-@keyframes arrive{0%{opacity:0;translate:0 50px;rotate:-7deg}24%,65%{opacity:1;translate:0 0}100%{translate:0 130px}}
-@keyframes away{0%,73%{opacity:1}100%{opacity:0}}
-@keyframes unfold{0%,35%{transform:rotateX(0)}65%,100%{transform:rotateX(178deg);z-index:0}}
-@keyframes sealOff{0%,21%{opacity:1}40%,100%{opacity:0;translate:0 25px}}
-@keyframes pull{0%,63%{translate:0 0}100%{translate:0 -105%;scale:1.15}}
+#studio #opening{position:absolute;inset:0;z-index:100;width:100%;height:100%;background:transparent;transform:none;touch-action:none}
+.envelope{display:none;position:absolute;inset:0;margin:auto;width:min(68vw,49dvh,360px);height:auto;aspect-ratio:1.55;border-radius:6px;pointer-events:none}
+.unsealing .envelope{display:block;height:min(43.87vw,31.61dvh,232.26px);animation:mailDrop 2.2s both}
+.unsealing #viewport{z-index:11;animation:clearPocket 2.2s steps(1,end) both}
+@keyframes clearPocket{0%{z-index:11}68%,100%{z-index:13}}
+.envelope.back{z-index:10;background:linear-gradient(#a26a36,#e8bd82);box-shadow:0 20px 50px #0006}
+.envelope.front{z-index:12}
+.envelope:before,.envelope.front:after,.envelope span{content:'';position:absolute;inset:0;border-radius:6px}
+.envelope.front:before{background:linear-gradient(105deg,#ffebc2,#e4ac65);clip-path:polygon(0 0,50% 54%,100% 0,100% 100%,0 100%)}
+.envelope.front:after{background:linear-gradient(#d69855,#ffe3ae);clip-path:polygon(0 100%,50% 41%,100% 100%)}
+.envelope.back:before,.envelope span{clip-path:polygon(0 0,100% 0,51% 60%,49% 60%);transform-origin:top}
+.envelope.back:before{background:linear-gradient(#c79053,#ffdda1);animation:insideFold 2.2s both}
+.envelope span{z-index:1;background:linear-gradient(#fff5d8,#e3b678);animation:outsideFold 2.2s both}
+.envelope em{position:absolute;inset:0;margin:auto;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 36% 25%,#c73732,#790f1a);color:#ffe3a4;font:normal 24px Georgia;width:18%;aspect-ratio:1;height:28%;box-shadow:0 3px 8px #0005,inset 0 0 0 3px #ba3639,inset 0 0 0 4px #ef986f;z-index:2;animation:sealOff 2.2s both}
+.unsealing #sheet>:not(#art){animation:showInk 2.2s both}
+.unsealing :is(nav,#zoom){animation:showControls 2.2s both;pointer-events:none;visibility:hidden}
+@keyframes mailDrop{0%{opacity:0;transform:translateY(40%) rotate(-6deg)}18%,40%{opacity:1;transform:none}68%{opacity:1;transform:translateY(58%)}83%,100%{opacity:0;transform:translateY(125%)}}
+@keyframes outsideFold{0%,24%{transform:rotateX(0)}36%,100%{transform:rotateX(90deg)}}
+@keyframes insideFold{0%,36%{transform:rotateX(90deg)}48%,100%{transform:rotateX(180deg)}}
+@keyframes sealOff{0%,15%{opacity:1}26%,100%{opacity:0;translate:0 25px}}
+@keyframes showInk{0%,67%{opacity:0}95%,100%{opacity:1}}
+@keyframes showControls{0%,85%{opacity:0;visibility:hidden}100%{opacity:1;visibility:visible}}
 @media(prefers-reduced-motion:reduce){#studio *{animation:none!important;transition:none!important}}
 @media(max-width:370px){#settings{padding:6px}#studio #design button{padding:6px 4px;gap:2px}.row{gap:5px}}
 #loading{position:absolute;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#071831;color:#fff6de;text-align:center}

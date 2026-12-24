@@ -24,7 +24,10 @@ const studio=document.querySelector('#studio')
 import settingsHTML from "./settings.html"
 studio.innerHTML=`
 <div id="loading" hidden><div role="status" aria-live="polite"><div class="mail">✉</div><strong>편지를 가져오는 중…</strong><div class="dots"><span></span><span></span><span></span></div></div><button id="cancel">돌아가기</button></div>
-<img id="photoLayer" alt="사용자가 선택한 배경 사진" hidden><button id="opening" aria-label="개봉 애니메이션 건너뛰기" hidden><span><b></b><em>✦</em></span></button>
+<img id="photoLayer" alt="사용자가 선택한 배경 사진" hidden>
+<div class="envelope back" aria-hidden="true"></div>
+<div class="envelope front" aria-hidden="true"><span></span><em>✦</em></div>
+<button id="opening" aria-label="개봉 애니메이션 건너뛰기" hidden></button>
 <nav>
 <button id="back" aria-label="뒤로">‹</button>
 <div id="modes">
@@ -141,6 +144,7 @@ window.addEventListener('pointerup',release);window.addEventListener('pointercan
 let camera,received=null
 const reading=()=>mode==='received'||mode==='read'||mode==='sample'
 function setMode(m){
+ finishOpening()
  focusView(false)
  mode=m;studio.dataset.mode=m
  $('#viewport').setAttribute('aria-label',reading()?'편지 읽기':'편지 편집')
@@ -304,17 +308,41 @@ function reveal(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  sheet.animate([{opacity:0,translate:'0 42px',rotate:'-3deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:420,easing:'ease-out'})
 }
-function unseal(){
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
- const cover=$('#opening')
- cover.hidden=false
- clearTimeout(unseal.timeout)
- unseal.timeout=setTimeout(()=>{cover.hidden=true},1550)
+const cover=$('#opening')
+let opening
+function finishOpening(){
+ if(!opening)return
+ opening.onfinish=null
+ opening.cancel()
+ opening=null
+ studio.classList.remove('unsealing')
+ cover.hidden=true
 }
-$('#opening').onclick=()=>$('#opening').hidden=true
+function unseal(){
+ finishOpening()
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ studio.classList.add('unsealing')
+ cover.hidden=false
+ const pocket=$('.envelope').getBoundingClientRect()
+ const small=Math.min(pocket.width*.87/W,pocket.height*.91/H)
+ const pose=(dy,scale)=>'translateY('+dy+'px) scale('+scale+')'
+ // Animate the actual page, including its ink, to its fitted reading position.
+ opening=sheet.animate([
+  {transform:pose(0,small),opacity:0},
+  {offset:.34,transform:pose(0,small),opacity:0},
+  {offset:.39,transform:pose(0,small),opacity:1,easing:'cubic-bezier(.4,0,.2,1)'},
+  {offset:.68,transform:pose(-pocket.height*.53,small),opacity:1,easing:'cubic-bezier(.22,.7,.2,1)'},
+  {transform:sheet.style.transform,opacity:1}
+ ],{duration:2200,fill:'both'})
+ opening.onfinish=finishOpening
+ cover.focus({preventScroll:true})
+}
+cover.onclick=finishOpening
+window.addEventListener('resize',finishOpening)
 
 const sharing=$('#sharing'),link=$('#link'),copy=$('#copy'),status=$('#status')
 sharing.querySelector('.close').onclick=()=>sharing.close()
+sharing.onclose=()=>{if(!link.hidden)home()}
 let photoCache,photoSrc
 function snapshot(){
  const [font,size,ink]=$('#type').children
@@ -398,7 +426,7 @@ $('#share').onclick=async()=>{
   }
   copy.hidden=link.hidden=false
   $('#nativeShare').hidden=typeof navigator.share!=='function'
-  status.textContent='읽기 링크는 90일 동안 유효해요. 아래 관리 링크는 지금 따로 보관해 주세요.'
+  status.textContent='편지 링크가 만들어졌어요. 링크를 복사하거나 앱으로 공유해 주세요. 관리 링크는 따로 보관해 주세요.'
  }catch(e){
   if(e.message==='CLOSED')return
   $('#retry').hidden=false
@@ -566,6 +594,10 @@ async function receive(id){
 }
 initCommunity()
 window.addEventListener('keydown',e=>{
+ if(opening){
+  if(e.key==='Escape')finishOpening()
+  return
+ }
  if(studio.hidden||document.querySelector('dialog[open]')||e.target.matches('textarea:not([readonly]),input,select')||e.ctrlKey||e.metaKey||e.altKey)return
  const delta={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key]
  if(delta){e.preventDefault();magnify(1,0,0,...delta)}
