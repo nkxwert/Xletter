@@ -1,4 +1,8 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Xletter | 크리스마스 손편지 만들기와 링크 공유</title>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Xletter | 크리스마스 손편지 만들기와 링크 공유</title>
 <meta name="description" content="Xletter에서 크리스마스 편지를 무료로 만들어 보세요. 편지지와 배경을 고르고 손글씨나 따뜻한 문구를 담아 링크로 전할 수 있어요.">
 <link rel="canonical" href="https://xletter-irl.vercel.app/">
 <meta property="og:type" content="website">
@@ -14,6 +18,8 @@ header{display:flex;align-items:center;padding:clamp(20px,4vh,48px) 5%;gap:24px}
 dialog{border:1px solid #e0c6a1;border-radius:20px;background:#fffaef;color:#342e26;padding:26px;width:min(92%,470px);box-shadow:0 24px 90px #020c22aa}dialog::backdrop{background:#031128aa;backdrop-filter:blur(6px)}dialog[open]{animation:appear .45s ease-out}@keyframes appear{from{transform:translateY(40px) scale(.94);opacity:0}}h2{margin:0;font:26px gowun;color:#8c2426}.close{float:right;font-size:28px}ol{padding-left:22px;line-height:2.2;font-size:15px}dialog .red{height:46px;font-size:16px;width:100%;margin-top:18px}#editor{width:min(96%,600px);max-height:96svh}@media(max-aspect-ratio:11/10){#scene:before{background-size:auto 78%;background-position:center 0;mask-image:linear-gradient(black 54%,transparent 66%)}#scene:after{display:block;background-position:center bottom;background-size:100% 39%;mask-image:linear-gradient(transparent 75%,black 83%)}#hero{top:34%}#seal{top:11%;width:58%;left:21%;height:17%}h1{font-size:clamp(35px,9.8vw,64px)}p{width:80%;font-size:17px;word-break:keep-all;text-wrap:balance;margin:2.2vh auto 4vh}header{gap:14px}#logo{font-size:28px}#logo svg{width:29px}#help{font-size:13px}#flakes{width:34px;height:34px}dialog{padding:16px}.tools{gap:4px}.tools button,select{padding:6px;font-size:13px}.paper{font-size:17px}}
 @media(prefers-reduced-motion:reduce){i,dialog[open]{animation:none}}
 </style>
+</head>
+<body>
 <div id="scene"><div id="snow" aria-hidden="true"></div>
 <header><button id="logo"><svg viewBox="0 0 32 32"><rect x="2" y="8" width="28" height="19" rx="2"/><path d="M3 9l13 10L29 9M3 26l10-9m6 0 10 9"/><path fill="currentColor" d="M25 1l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/></svg>Xletter</button>
 <button id="help">이용 방법</button><button id="flakes" aria-label="눈 효과 켜기 또는 끄기"><svg viewBox="0 0 24 24"><path id="branch" d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3"/><use href="#branch" transform="rotate(60 12 12)"/><use href="#branch" transform="rotate(120 12 12)"/></svg></button></header>
@@ -22,4 +28,6 @@ dialog{border:1px solid #e0c6a1;border-radius:20px;background:#fffaef;color:#342
 <button class="red"><svg viewBox="0 0 24 24"><path d="M3 21l5-1 13-13q2-2-1-4t-4 0L4 16zM14 5l5 5M4 16l4 4M13 21h8"/></svg>편지 쓰기</button>
 <div id="mailboxSlot"></div><button id="example">예시 편지 열어보기 <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></main><footer id="legal"></footer></div>
 <dialog id="guide" aria-label="이용 방법"><button class="close" aria-label="닫기">×</button><h2>이용 방법</h2><ol><li>디자인에서 편지지를 골라주세요.</li><li>글씨체를 고르거나 펜으로 직접 써보세요.</li><li>두 손가락이나 휠로 확대해서 읽어보세요.</li></ol><small>방향키로 이동하고 +와 −로 확대·축소합니다. 0은 화면에 맞춥니다. 편지는 이 브라우저에 자동 저장돼요. 공용 기기에서는 하단 저장 버튼을 눌러 임시 편지를 지워주세요. 보내기로 만든 링크는 누구나 열 수 있어요.</small><button class="red">편지 쓰기</button></dialog>
-<div id="studio" hidden></div><script src="app.js"></script></html>
+<div id="studio" hidden></div><script src="app.js"></script>
+</body>
+</html>
