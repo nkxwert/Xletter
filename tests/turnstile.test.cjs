@@ -44,3 +44,9 @@ test('missing production configuration blocks creation',async()=>{
  delete process.env.TURNSTILE_SECRET_KEY
  assert.equal((await call()).code,503)
 })
+test('preview deployments also require Turnstile configuration',t=>{
+ const previous=process.env.VERCEL_ENV
+ t.after(()=>{if(previous)process.env.VERCEL_ENV=previous;else delete process.env.VERCEL_ENV})
+ process.env.VERCEL_ENV='preview'
+ assert.equal(require('../server/turnstile').config().error,'CAPTCHA_SETUP')
+})

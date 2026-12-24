@@ -64,3 +64,10 @@ test('Apps Script rejects duplicates and never returns the next row after a conc
  }
  assert.equal(post({action:'get'}).record,null)
 })
+test('reject browser requests from a different site or sibling origin',async()=>{
+ for(const site of ['cross-site','same-site']){
+  const res={setHeader(){},status(n){this.code=n;return this},json(){}}
+  await api({method:'POST',headers:{'sec-fetch-site':site},body:meta,query:{}},res)
+  assert.equal(res.code,403)
+ }
+})

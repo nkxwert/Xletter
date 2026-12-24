@@ -13,6 +13,6 @@ require('node:http').createServer(async(req,res)=>{
  }
  const file=u.pathname==='/'?'index.html':u.pathname.slice(1)
  if(!/^[a-z0-9.-]+$/i.test(file)||!fs.existsSync('web/'+file)){res.writeHead(404);return res.end()}
- res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'application/javascript','png':'image/png'})[file.split('.').pop()]||'application/octet-stream')
+ res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'application/javascript','webp':'image/webp','woff2':'font/woff2','png':'image/png'})[file.split('.').pop()]||'application/octet-stream')
  fs.createReadStream('web/'+file).pipe(res)
 }).listen(3189,'127.0.0.1')

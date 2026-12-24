@@ -35,6 +35,7 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   res.setHeader('Cache-Control','private, no-store')
   const fail=(status,error)=>res.status(status).json({error})
   if(!['GET','POST'].includes(req.method))return fail(405,'METHOD')
+  if(['cross-site','same-site'].includes(req.headers['sec-fetch-site']))return fail(403,'DENIED')
   if(req.method==='GET'&&req.query.config==='turnstile'){
    const settings=turnstile.config()
    return res.status(settings.error?503:200).json(settings)

@@ -43,7 +43,7 @@ Xletter 프로젝트 → Settings → Environment Variables에서 Production에 
 1. Cloudflare 대시보드의 Turnstile에서 위젯을 추가합니다. 호스트 이름은 `xletter.kro.kr`과 `xletter-irl.vercel.app`, 모드는 Managed입니다.
 2. Vercel Production 환경에 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`를 함께 등록합니다. 비밀 키는 Sensitive로 지정합니다. 서버는 domains.json의 두 호스트를 허용합니다. TURNSTILE_HOSTNAME은 추가 호스트 한 개가 필요한 경우에만 지정합니다.
 3. 재배포한 뒤 `/api/letters?config=turnstile`에서 enabled가 true인지 확인합니다. 사이트 키는 공개되며 비밀 키는 서버에서만 사용합니다.
-4. 새 링크 생성, 랜덤 글 접수, 신고와 문의에 인증을 사용합니다. 서버는 Siteverify 성공 여부, 호스트 이름과 요청별 동작을 확인합니다. 인증을 취소하거나 실패하면 저장하지 않습니다.
+4. Vercel Preview에서도 인증 키가 없으면 새 편지와 문의를 접수하지 않습니다. 테스트용 키와 분리된 저장소를 설정하세요. 새 링크 생성, 랜덤 글 접수, 신고와 문의에 인증을 사용합니다. 서버는 Siteverify 성공 여부, 호스트 이름과 요청별 동작을 확인합니다. 인증을 취소하거나 실패하면 저장하지 않습니다.
 
 Vercel Production에서는 두 키가 모두 있어야 새 편지를 저장합니다. 로컬 개발 환경에서는 두 키가 모두 없으면 인증을 생략합니다. 기존 링크 열람에는 인증이 필요 없습니다.
 

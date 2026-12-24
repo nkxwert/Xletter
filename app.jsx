@@ -318,7 +318,7 @@ function adjust(){
 }
 backgrounds.forEach((bg,i)=>{
  const btn=choices.children[i]
- btn.style.background=bg||'url(night.png) 0 85% / 240%'
+ btn.style.background=bg||'url(night.webp) 0 85% / 240%'
  btn.onclick=()=>{choose(btn,bg);adjust()}
 })
 $('#solid').oninput=e=>{choose(e.target,e.target.value);adjust()}
