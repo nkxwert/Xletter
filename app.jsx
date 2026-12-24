@@ -408,6 +408,12 @@ async function requestLetter(id,body,captcha){
 const errors={
  STORAGE:'편지 저장소에서 처리 결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요. (STORAGE)',
  SHEETS:'Google Sheets 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요. (SHEETS)',
+ SHEETS_ACCESS:'Google 저장소 접근 권한을 확인해 주세요. (SHEETS_ACCESS)',
+ SHEETS_LIMIT:'Google 저장소의 요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요. (SHEETS_LIMIT)',
+ SHEETS_HTTP:'Google 저장소가 일시적으로 응답하지 않아요. (SHEETS_HTTP)',
+ SHEETS_FORMAT:'Google 저장소에서 예상과 다른 응답이 왔어요. (SHEETS_FORMAT)',
+ SHEETS_CONNECT:'Google 저장소에 연결하지 못했어요. (SHEETS_CONNECT)',
+ SHEETS_NETWORK:'Google 저장소와 연결이 끊겼어요. (SHEETS_NETWORK)',
  SHEETS_WRITE:'Google Sheets 저장소에서 저장을 거절했어요. 운영자에게 알려 주세요. (SHEETS_WRITE)',
  ASSETS:'사진이나 손글씨를 저장하지 못했어요. 잠시 후 다시 시도해 주세요. (ASSETS)',
  TIMEOUT:'서버 응답 시간이 길어지고 있어요. 잠시 후 다시 시도해 주세요. (TIMEOUT)',

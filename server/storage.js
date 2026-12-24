@@ -12,16 +12,37 @@ function assets(){
  return getFirestore(app).collection('xletterAssets')
 }
 class StorageError extends Error {}
+// Apps Script returns the JSON via a temporary, read-only ContentService URL.
+// Never forward the POST body (including the shared secret) to a redirect.
 async function sheet(action,id,record,timeout=20000){
- const response=await fetch(process.env.APPS_SCRIPT_URL,{
-  method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({secret:process.env.APPS_SCRIPT_SECRET,action,id,record}),
-  signal:AbortSignal.timeout(timeout)
- })
- if(!response.ok)throw Error('Sheets unavailable')
- const result=await response.json()
- if(result.ok!==true)throw new StorageError(action==='put'?'SHEETS_WRITE':'SHEETS')
- return result.record
+ const endpoint=new URL(process.env.APPS_SCRIPT_URL.trim())
+ if(endpoint.origin!=='https://script.google.com'||endpoint.username||endpoint.password||
+    !endpoint.pathname.endsWith('/exec'))throw new StorageError('SETUP')
+ const signal=AbortSignal.timeout(timeout)
+ const options={method:'POST',redirect:'manual',signal,headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({secret:process.env.APPS_SCRIPT_SECRET,action,id,record})}
+ let response
+ try{
+  response=await fetch(endpoint,options)
+  if([301,302,303].includes(response.status)){
+   const next=new URL(response.headers.get('location'),endpoint)
+   if(next.origin!=='https://script.googleusercontent.com'||next.username||next.password)
+    throw new StorageError('SHEETS_ACCESS')
+   response=await fetch(next,{method:'GET',redirect:'error',signal})
+  }
+  if(response.status===429)throw new StorageError('SHEETS_LIMIT')
+  if([401,403,404].includes(response.status))throw new StorageError('SHEETS_ACCESS')
+  if(!response.ok)throw new StorageError('SHEETS_HTTP')
+  const result=await response.json()
+  if(result?.ok!==true)throw new StorageError(action==='put'?'SHEETS_WRITE':'SHEETS')
+  return result.record
+ }catch(error){
+  if(error instanceof StorageError)throw error
+  if(signal.aborted||error.name==='TimeoutError')throw new StorageError('TIMEOUT')
+  if(error instanceof SyntaxError)throw new StorageError('SHEETS_FORMAT')
+  const beforeConnect=['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code)
+  throw new StorageError(!response&&beforeConnect?'SHEETS_CONNECT':'SHEETS_NETWORK')
+ }
 }
 function store(sheetRequest=sheet,collection=assets){
  return {
@@ -41,7 +62,7 @@ function store(sheetRequest=sheet,collection=assets){
    return {ok:true}
   },
   async save(id,{strokes,image,...meta},lifecycle){
-   const record={meta,...lifecycle}
+   const record={meta,...lifecycle,letterId:id}
    if(strokes.length||image){
     const bytes=gzipSync(JSON.stringify({strokes,image}))
     if(bytes.length>950000)throw new RangeError('assets')
@@ -49,20 +70,32 @@ function store(sheetRequest=sheet,collection=assets){
     catch{throw new StorageError('ASSETS')}
     record.checksum=digest(bytes)
    }
-   try{await sheetRequest('put',id,record)}
-   catch(error){
-    // Apps Script can append the row and then lose the HTTP response.
-    // Read back this exact ID once. Never blindly repeat appendRow.
-    let row
-    try{row=await sheetRequest('get',id,undefined,10000)}catch{}
-    if(record.owner&&row?.owner===record.owner&&row.expires===record.expires&&
-       row.checksum===record.checksum&&row.meta&&!row.deleted&&!row.hidden)return
-    if(error instanceof StorageError)throw error
-    throw new StorageError(error.name==='TimeoutError'?'TIMEOUT':'SHEETS')
+   const deadline=Date.now()+38500
+   for(let attempt=0;attempt<2;attempt++){
+    try{await sheetRequest('put',id,record,Math.min(20000,deadline-Date.now()));return}
+    catch(error){
+     const failure=error instanceof StorageError?error:
+      new StorageError(error.name==='TimeoutError'?'TIMEOUT':'SHEETS')
+     // A failed reply does not imply a failed write. Check the original row
+     // before retrying, including the exact ID, owner and attachment digest.
+     let row
+     for(let check=0;check<2&&deadline-Date.now()>1000;check++){
+      try{
+       row=await sheetRequest('get',id,undefined,Math.min(8500,deadline-Date.now()))
+       break
+      }catch{ /* read-only recovery is safe to repeat */ }
+     }
+     if(record.owner&&row?.letterId===id&&row.owner===record.owner&&row.expires===record.expires&&
+        row.checksum===record.checksum&&row.meta&&!row.deleted&&!row.hidden)return
+     if(attempt||row!==null||deadline-Date.now()<6000||
+        !['SHEETS_CONNECT','SHEETS_LIMIT'].includes(failure.message))throw failure
+     await new Promise(resolve=>setTimeout(resolve,1100))
+    }
    }
   },
   async read(id){
    const row=await sheetRequest('get',id)
+   if(row?.letterId&&row.letterId!==id)throw new StorageError('SHEETS_ROW')
    if(!row||row.hidden||row.deleted||row.expires<=Date.now())return null
    if(!row.checksum)return {...row.meta,strokes:[],image:''}
    const data=(await collection().doc(id).get()).data()

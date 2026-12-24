@@ -49,12 +49,25 @@ function doPost(e){
    if(!record.meta||json.length>48000)return send({ok:false})
    const lock=LockService.getScriptLock()
    lock.waitLock(8000)
-   try{sheet.appendRow([id,new Date(),json]);SpreadsheetApp.flush()}finally{lock.releaseLock()}
+   try{
+    // Reject duplicate IDs under the same lock used for deletion and cleanup.
+    if(record.letterId&&record.letterId!==id)return send({ok:false})
+    if(row_(sheet,id))return send({ok:false})
+    sheet.appendRow([id,new Date(),json])
+    SpreadsheetApp.flush()
+   }finally{lock.releaseLock()}
    return send({ok:true})
   }
   if(action==='get'){
-   const match=sheet.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext()
-   return send({ok:true,record:match?JSON.parse(sheet.getRange(match.getRow(),3).getValue()):null})
+   // Read the ID and payload together. A concurrent row deletion can shift
+   // the index between finding a match and reading the payload.
+   for(let attempt=0;attempt<2;attempt++){
+    const n=row_(sheet,id)
+    if(!n)return send({ok:true,record:null})
+    const [storedId,,json]=sheet.getRange(n,1,1,3).getValues()[0]
+    if(storedId===id)return send({ok:true,record:JSON.parse(json)})
+   }
+   return send({ok:false})
   }
  }catch(err){}
  return send({ok:false})

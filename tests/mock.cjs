@@ -6,12 +6,12 @@ const rows=[],assets=new Map()
 const random=[],reports=[]
 function tab(data,id){
  return {getSheetId:()=>id,getLastRow:()=>data.length+1,deleteRow:n=>data.splice(n-2,1),
- appendRow:r=>data.push(r),getRange:(i,col)=>({
+ appendRow:r=>data.push(r),getRange:(i,col,count=data.length)=>({
  createTextFinder:key=>({matchEntireCell:()=>({findNext:()=>{
   const n=data.findIndex(r=>r[0]===key)
   return n<0?null:{getRow:()=>n+2}
  }})}),getValue:()=>data[i-2][col-1],setValue:v=>data[i-2][col-1]=v,
- getValues:()=>data.map(row=>[...row])
+ getValues:()=>data.slice(i-2,i-2+count).map(row=>[...row])
  })}
 }
 const sheet=tab(rows,0)

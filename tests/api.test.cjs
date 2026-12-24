@@ -48,3 +48,19 @@ test('only the registered Xletter tab can be accessed',t=>{
  tab=null
  assert.equal(post({}).ok,false)
 })
+test('Apps Script rejects duplicates and never returns the next row after a concurrent delete',t=>{
+ const {ctx,sheet}=require('./mock.cjs')
+ const original=sheet.getRange
+ t.after(()=>{sheet.getRange=original;rows.length=0})
+ const id='c'.repeat(64),record={meta,letterId:id}
+ const post=data=>ctx.doPost({postData:{contents:JSON.stringify({secret:'test',id,...data})}})
+ assert.equal(post({action:'put',record}).ok,true)
+ assert.equal(post({action:'put',record}).ok,false)
+ assert.equal(rows.length,1)
+ rows.push(['d'.repeat(64),new Date(),JSON.stringify({meta:{text:'other'}})])
+ sheet.getRange=(...args)=>{
+  if(args[0]===2)rows.shift()
+  return original(...args)
+ }
+ assert.equal(post({action:'get'}).record,null)
+})
