@@ -1,3 +1,4 @@
+import {letterRequest} from './lib/letterRequest'
 import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
 import {policy,initCommunity} from './lib/community'
@@ -342,7 +343,7 @@ $('#motion input').checked=!matchMedia('(prefers-reduced-motion: reduce)').match
 function snowToggle(){snowfall.hidden=!$('#motion input').checked}
 $('#motion input').onchange=snowToggle;snowToggle()
 function reveal(){
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(!sheet.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  sheet.animate([{opacity:0,translate:'0 42px',rotate:'-3deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:420,easing:'ease-out'})
 }
 const cover=$('#opening')
@@ -357,7 +358,7 @@ function finishOpening(){
 }
 function unseal(){
  finishOpening()
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(!sheet.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  studio.classList.add('unsealing')
  cover.hidden=false
  const pocket=$('.envelope').getBoundingClientRect()
@@ -400,15 +401,23 @@ function snapshot(){
   bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
 }
 async function requestLetter(id,body,captcha){
- const response=await fetch('/api/letters',{
+ return letterRequest('/api/letters',{
   method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v1'}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
-  signal:AbortSignal.timeout(30000),cache:'no-store'
- })
- const result=await response.json()
- if(!response.ok)throw Error(result.error)
- return result
+ },id?30000:55000)
 }
 const errors={
+ STORAGE:'편지 저장소에서 처리 결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요. (STORAGE)',
+ SHEETS:'Google Sheets 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요. (SHEETS)',
+ SHEETS_WRITE:'Google Sheets 저장소에서 저장을 거절했어요. 운영자에게 알려 주세요. (SHEETS_WRITE)',
+ ASSETS:'사진이나 손글씨를 저장하지 못했어요. 잠시 후 다시 시도해 주세요. (ASSETS)',
+ TIMEOUT:'서버 응답 시간이 길어지고 있어요. 잠시 후 다시 시도해 주세요. (TIMEOUT)',
+ NETWORK:'네트워크 연결을 확인하고 다시 시도해 주세요. (NETWORK)',
+ RESPONSE:'서버의 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요. (RESPONSE)',
+ SERVER:'서버 요청을 처리하지 못했어요. (SERVER)',
+ BUSY:'서버가 혼잡해요. 잠시 후 다시 시도해 주세요. (BUSY)',
+ DENIED:'요청이 차단됐어요. 네트워크를 확인하고 다시 시도해 주세요. (DENIED)',
+ CONSENT:'페이지가 업데이트됐어요. 임시저장 후 새로고침해 주세요.',
+
  CAPTCHA_SETUP:'인증 설정이 완료되지 않았어요. 관리자에게 알려주세요.',
  CAPTCHA:'인증이 만료되었거나 완료되지 않았어요. 다시 시도해 주세요.',
  CAPTCHA_LOAD:'인증 서비스를 불러오지 못했어요. 네트워크를 확인해 주세요.',
@@ -448,11 +457,11 @@ $('#share').onclick=async()=>{
    if(!sharing.open)return
    status.textContent='편지를 포장하는 중...'
    packing.hidden=false
-   const seal=packing.querySelector('.wax').getAnimations()[0]
+   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1320
    const [{id,manage}]=await Promise.all([
-    requestLetter(null,body,token),seal?.finished.catch(()=>{})
+    requestLetter(null,body,token),new Promise(done=>setTimeout(done,duration))
    ])
-   if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error()
+   if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('RESPONSE')
    lastSaved={body,id,manage}
   }
   sendNotice.hidden=true
@@ -471,7 +480,7 @@ $('#share').onclick=async()=>{
  }catch(e){
   if(e.message==='CLOSED')return
   $('#retry').hidden=false
-  status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
+  status.textContent=errors[e.message]||'편지를 준비하지 못했어요. 작성 내용은 그대로 남아 있어요. (CLIENT)'}
  finally{packing.hidden=true;pending=false}
 }
 $('#retry').onclick=()=>$('#share').onclick()

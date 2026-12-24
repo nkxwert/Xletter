@@ -11,15 +11,16 @@ function assets(){
  })})
  return getFirestore(app).collection('xletterAssets')
 }
-async function sheet(action,id,record){
+class StorageError extends Error {}
+async function sheet(action,id,record,timeout=20000){
  const response=await fetch(process.env.APPS_SCRIPT_URL,{
   method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({secret:process.env.APPS_SCRIPT_SECRET,action,id,record}),
-  signal:AbortSignal.timeout(20000)
+  signal:AbortSignal.timeout(timeout)
  })
  if(!response.ok)throw Error('Sheets unavailable')
  const result=await response.json()
- if(result.ok!==true)throw Error('Sheets error')
+ if(result.ok!==true)throw new StorageError(action==='put'?'SHEETS_WRITE':'SHEETS')
  return result.record
 }
 function store(sheetRequest=sheet,collection=assets){
@@ -40,13 +41,25 @@ function store(sheetRequest=sheet,collection=assets){
    return {ok:true}
   },
   async save(id,{strokes,image,...meta},lifecycle){
-   if(!strokes.length&&!image)return sheetRequest('put',id,{meta,...lifecycle})
-   const bytes=gzipSync(JSON.stringify({strokes,image}))
-   if(bytes.length>950000)throw new RangeError('assets')
-   const ref=collection().doc(id)
-   await ref.create({bytes,createdAt:new Date()})
-   // A timeout can occur after Sheets has committed. Keep assets on ambiguous failures.
-   await sheetRequest('put',id,{meta,...lifecycle,checksum:digest(bytes)})
+   const record={meta,...lifecycle}
+   if(strokes.length||image){
+    const bytes=gzipSync(JSON.stringify({strokes,image}))
+    if(bytes.length>950000)throw new RangeError('assets')
+    try{await collection().doc(id).create({bytes,createdAt:new Date()})}
+    catch{throw new StorageError('ASSETS')}
+    record.checksum=digest(bytes)
+   }
+   try{await sheetRequest('put',id,record)}
+   catch(error){
+    // Apps Script can append the row and then lose the HTTP response.
+    // Read back this exact ID once. Never blindly repeat appendRow.
+    let row
+    try{row=await sheetRequest('get',id,undefined,10000)}catch{}
+    if(record.owner&&row?.owner===record.owner&&row.expires===record.expires&&
+       row.checksum===record.checksum&&row.meta&&!row.deleted&&!row.hidden)return
+    if(error instanceof StorageError)throw error
+    throw new StorageError(error.name==='TimeoutError'?'TIMEOUT':'SHEETS')
+   }
   },
   async read(id){
    const row=await sheetRequest('get',id)
@@ -58,4 +71,4 @@ function store(sheetRequest=sheet,collection=assets){
   }
  }
 }
-module.exports={store}
+module.exports={store,StorageError}

@@ -1,7 +1,7 @@
 const {community,actions,protectedActions,hash,token:newToken,policy}=require('../server/community')
 const turnstile=require('../server/turnstile')
 const {randomBytes,createHash}=require('node:crypto')
-const {store}=require('../server/storage')
+const {store,StorageError}=require('../server/storage')
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const color=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c)
 function valid(v){
@@ -84,7 +84,12 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
    if(!letter)return fail(404,'MISSING')
    if(!valid(letter))throw Error('Invalid stored letter')
    res.status(200).json(letter)
-  }catch(e){return e instanceof RangeError?fail(413,'SIZE'):fail(502,'STORAGE')}
+  }catch(e){
+   if(e instanceof RangeError)return fail(413,'SIZE')
+   const code=e instanceof StorageError?e.message:'STORAGE'
+   console.error('Xletter storage error',req.method,action||'letter',code)
+   return fail(502,code)
+  }
  }
 }
 module.exports=handler()

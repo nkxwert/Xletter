@@ -53,7 +53,8 @@ test('management, expiration and attachments',async()=>{
  await db.sweep()
  assert.equal(assets.size,0);assert.equal(rows.length,0);assert.equal(reports.length,0)
 })
-test('ticket and direct report',async()=>{
+test('ticket and direct report',async t=>{
+ t.after(()=>{rows.length=0;reports.length=0})
  const id=token()
  await db.save(hash(id),{strokes:[],image:'',text:'test'}, {expires:Date.now()+90000})
  const {ticket}=(await run('contact',token(),{kind:'report',message:'review',target:id})).data
