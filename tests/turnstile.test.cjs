@@ -4,7 +4,7 @@ const {api,rows}=require('./mock.cjs')
 const letter={text:'겨울',w:640,h:880,theme:0,font:'gowun',size:28,ink:'#38261e',bg:1,snow:true,adjust:[100,50,50],strokes:[],image:''}
 async function call(token,query){
  const out={setHeader(){},status(n){this.code=n;return this},json(r){this.data=r}}
- await api({method:query?'GET':'POST',query,body:letter,headers:{'x-policy':'xletter-v1','x-letter-id':query?.id,'content-type':'application/json','x-turnstile-token':token}},out)
+ await api({method:query?'GET':'POST',query,body:letter,headers:{'x-vercel-forwarded-for':token?'192.0.2.1':'192.0.2.2','x-policy':'xletter-v1','x-letter-id':query?.id,'content-type':'application/json','x-turnstile-token':token}},out)
  return out
 }
 test('Turnstile protects writes, never shares secrets and leaves reads available',async t=>{
@@ -23,7 +23,7 @@ test('Turnstile protects writes, never shares secrets and leaves reads available
   assert.equal(options.body.get('response'),'widget')
   return {ok:true,json:async()=>result}
  }
- for(const override of [{success:false},{hostname:'example.org'},{action:'other'}]){
+ for(const override of [{success:false},{hostname:'example.org'},{hostname:'xletter.kro.kr.example.org'},{hostname:'kro.kr'},{hostname:undefined},{action:'other'}]){
   const prev=result;result={...prev,...override}
   assert.equal((await call('widget')).code,403)
   result=prev
@@ -31,10 +31,12 @@ test('Turnstile protects writes, never shares secrets and leaves reads available
  assert.equal(rows.length,0)
  const saved=await call('widget')
  assert.equal(saved.code,201)
+ result.hostname='xletter.kro.kr'
+ assert.equal((await call('widget')).code,201)
  global.fetch=async()=>{throw Error('offline')}
  assert.equal((await call('widget')).code,502)
  assert.equal((await call(null,{id:saved.data.id})).code,200)
- assert.equal(rows.length,1)
+ assert.equal(rows.length,2)
 })
 test('missing production configuration blocks creation',async()=>{
  process.env.VERCEL_ENV='production'

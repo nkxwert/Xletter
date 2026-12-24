@@ -1,3 +1,4 @@
+import {linkOrigin} from './lib/domains'
 import {policy,initCommunity} from './lib/community'
 import {draft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
@@ -386,10 +387,10 @@ $('#share').onclick=async()=>{
    lastSaved={body,id,manage}
   }
   sendNotice.hidden=true
-  link.value=location.origin+'/#l/'+lastSaved.id
+  link.value=linkOrigin+'/#l/'+lastSaved.id
   if(lastSaved.manage){
    owner.hidden=false
-   owner.querySelector('input').value=location.origin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
+   owner.querySelector('input').value=linkOrigin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
   }
   copy.hidden=link.hidden=false
   $('#nativeShare').hidden=typeof navigator.share!=='function'

@@ -1,3 +1,4 @@
+const {primary,legacy}=require('../domains.json')
 function config(){
  const siteKey=process.env.TURNSTILE_SITE_KEY?.trim()
  const secret=process.env.TURNSTILE_SECRET_KEY?.trim()
@@ -14,6 +15,6 @@ async function verify(token,action='create_letter'){
  if(!response.ok)throw Error('Turnstile unavailable')
  const result=await response.json()
  return result.success===true&&result.action===action&&
-  result.hostname===(process.env.TURNSTILE_HOSTNAME||'xletter-irl.vercel.app')
+  [primary,legacy,process.env.TURNSTILE_HOSTNAME?.trim()].filter(Boolean).includes(result.hostname)
 }
 module.exports={config,verify}

@@ -2,7 +2,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
-home='https://xletter-irl.vercel.app/'
+home='https://xletter.kro.kr/'
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     t=b.new_page(viewport={'width':320,'height':760},reduced_motion='reduce',is_mobile=True,has_touch=True)
@@ -42,3 +42,33 @@ with sync_playwright() as p:
     t.reload()
     assert scripts.count()==0
     print('Opt-in, URL filter, private entries, revocation passed')
+    legacy='https://xletter-irl.vercel.app/'
+    letter={}
+    def letters(route):
+        req=route.request
+        if req.url.endswith('config=turnstile'):
+            return route.fulfill(json={'enabled':False})
+        if req.method=='POST':
+            letter.update(req.post_data_json)
+            return route.fulfill(json={'id':'b'*32,'manage':'c'*32})
+        return route.fulfill(json=letter)
+    t.route('**/api/letters*',letters)
+    t.goto(legacy)
+    assert scripts.count()==0
+    t.click('#legal button:nth-child(3)')
+    t.get_by_label('Vercel 방문·성능 분석').check()
+    t.get_by_text('선택 저장',exact=True).click()
+    assert scripts.count()==2
+    t.click('#hero .red')
+    t.click('button[data-mode=text]')
+    t.fill('textarea','도메인 테스트')
+    t.click('#share')
+    t.wait_for_selector('#link')
+    assert t.input_value('#link')==home+'#l/'+'b'*32
+    assert t.input_value('#owner input')==home+'#manage/'+'b'*32+'/'+'c'*32
+    for origin in [home,legacy]:
+        t.goto('about:blank')
+        t.goto(origin+'#l/'+'b'*32)
+        t.wait_for_selector('#studio[data-mode=received]')
+        assert t.input_value('textarea')=='도메인 테스트' and scripts.count()==0
+    print('Both domains read the letter, new links use the primary domain')
