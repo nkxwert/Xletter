@@ -15,7 +15,7 @@ dialog{border:1px solid #e0c6a1;border-radius:20px;background:#fffaef;color:#342
 <main id="hero"><h1>크리스마스 편지</h1><p>소중한 사람에게 나만의 편지를 링크로 전해보세요.</p>
 <button class="red" onclick="start()"><svg viewBox="0 0 24 24"><path d="M3 21l5-1 13-13q2-2-1-4t-4 0L4 16zM14 5l5 5M4 16l4 4M13 21h8"/></svg>편지 쓰기</button>
 <button id="example" onclick="sample()">예시 편지 열어보기 <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></main></div>
-<dialog id="guide"><button class="close" aria-label="닫기" onclick="guide.close()">×</button><h2>이용 방법</h2><ol><li>디자인에서 편지지를 골라주세요.</li><li>글씨체를 고르거나 펜으로 직접 써보세요.</li><li>두 손가락이나 휠로 확대해서 읽어보세요.</li></ol><small>미리보기에서 링크를 만들면 링크를 가진 사람이 편지를 볼 수 있어요.</small><button class="red" onclick="guide.close();start()">편지 쓰기</button></dialog>
+<dialog id="guide"><button class="close" aria-label="닫기" onclick="guide.close()">×</button><h2>이용 방법</h2><ol><li>디자인에서 편지지를 골라주세요.</li><li>글씨체를 고르거나 펜으로 직접 써보세요.</li><li>두 손가락이나 휠로 확대해서 읽어보세요.</li></ol><small>작성 화면에서 보내기를 누르면 링크를 가진 사람이 편지를 볼 수 있어요.</small><button class="red" onclick="guide.close();start()">편지 쓰기</button></dialog>
 <div id="studio" hidden></div><script>
 
 for(let j=0;j<66;j++){let dot=document.createElement('i'),s=Math.random()*3+1;dot.style.cssText='width:'+s+'px;height:'+s+'px;left:'+Math.random()*100+'%;opacity:'+Math.random()*.75+';animation-duration:'+(9+Math.random()*16)+'s;animation-delay:-'+Math.random()*25+'s';snow.append(dot)}

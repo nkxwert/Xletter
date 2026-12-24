@@ -16,14 +16,14 @@ studio.innerHTML=`
 <button data-mode="text"><b>T</b>글쓰기</button>
 <button data-mode="pen"><span id="picon"></span>펜</button>
 <button data-mode="move"><span id="hicon"></span>이동</button></div>
-<strong id="heading"></strong><div id="actions"><button id="next"></button><button hidden id="share">링크 만들기</button></div></nav>
+<strong id="heading"></strong><div id="actions"><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
 <div id="options">${settingsHTML}
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></div>
-<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="copy" hidden>링크 복사</button></dialog>
+<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -113,9 +113,9 @@ function setMode(m){
  focusView(false)
  mode=m;studio.dataset.mode=m
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
- $('#share').hidden=m!=='read'
+ $('#share').hidden=m==='sample'||m==='received'
  $('#heading').textContent=m==='sample'||m==='received'?'도착한 편지':'미리보기'
- $('#next').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
+ $('#next span').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
  for(const b of studio.querySelectorAll('[data-mode] button[data-mode]'))b.classList.toggle('chosen',b.dataset.mode===m)
  input.readOnly=m!=='text'
  input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
@@ -311,7 +311,7 @@ $('#share').onclick=async()=>{
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
  if(!sharing.open)sharing.showModal()
  $('#retry').hidden=true
- copy.hidden=link.hidden=true
+ $('#nativeShare').hidden=copy.hidden=link.hidden=true
  status.textContent='편지를 저장하는 중…'
  pending=true
  try{
@@ -326,6 +326,7 @@ $('#share').onclick=async()=>{
   }
   link.value=location.origin+'/#l/'+lastSaved.id
   copy.hidden=link.hidden=false
+  $('#nativeShare').hidden=typeof navigator.share!=='function'
   status.textContent='링크를 가진 누구나 이 편지를 읽을 수 있어요. 수정 후에는 새 링크를 만들어 주세요.'
  }catch(e){
   if(e.message==='CLOSED')return
@@ -334,6 +335,10 @@ $('#share').onclick=async()=>{
  finally{pending=false}
 }
 $('#retry').onclick=()=>$('#share').onclick()
+$('#nativeShare').onclick=async()=>{
+ try{await navigator.share({title:'Xletter',text:'크리스마스 편지가 도착했어요.',url:link.value})}
+ catch(error){if(error.name!=='AbortError')status.textContent='공유 메뉴를 열 수 없어요. 링크를 복사해 주세요.'}
+}
 copy.onclick=async()=>{
  link.select()
  try{await navigator.clipboard.writeText(link.value);status.textContent='링크를 복사했어요.'}

@@ -32,7 +32,7 @@ Xletter 프로젝트 → Settings → Environment Variables에서 Production에 
 
 ## 4. 연결 확인 및 운영
 
-1. 편지를 쓰고 미리보기 → 링크 만들기를 누릅니다. 새 시크릿 창에서 링크를 열어 확인합니다.
+1. 편지를 쓰고 보내기를 누릅니다. 새 시크릿 창에서 링크를 열어 확인합니다.
 2. Sheets의 Xletter 탭에는 링크 식별자의 해시와 날짜, 글과 서식이 기록됩니다. 손글씨와 사진이 있으면 Firestore의 xletterAssets 컬렉션에 같은 해시를 문서 ID로 사용합니다.
 3. 사용자 삭제 UI와 자동 만료는 없습니다. 운영자가 삭제할 때는 해당 행과 같은 ID의 문서를 모두 삭제합니다. Sheets 저장 도중 통신이 끊기면 연결되지 않은 Firestore 문서가 남을 수 있습니다.
 4. 편지는 종단 간 암호화되지 않습니다. 운영자는 내용을 볼 수 있습니다. 공개 서비스 전 개인정보 처리 및 보관 정책을 안내하세요.
@@ -43,6 +43,6 @@ Xletter 프로젝트 → Settings → Environment Variables에서 Production에 
 1. Cloudflare 대시보드의 Turnstile에서 위젯을 추가합니다. 호스트 이름은 `xletter-irl.vercel.app`, 모드는 Managed입니다.
 2. Vercel Production 환경에 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`를 함께 등록합니다. 비밀 키는 Sensitive로 지정합니다. 다른 도메인으로 옮길 때는 위젯의 허용 목록과 `TURNSTILE_HOSTNAME`도 새 호스트 이름으로 변경합니다.
 3. 재배포한 뒤 `/api/letters?config=turnstile`에서 enabled가 true인지 확인합니다. 사이트 키는 공개되며 비밀 키는 서버에서만 사용합니다.
-4. 미리보기에서 새 링크를 만들 때만 인증합니다. 서버는 Siteverify의 성공 여부, 호스트 이름, create_letter 동작을 확인합니다. 인증을 취소하거나 실패하면 저장하지 않습니다.
+4. 보내기로 새 링크를 만들 때만 인증합니다. 서버는 Siteverify의 성공 여부, 호스트 이름, create_letter 동작을 확인합니다. 인증을 취소하거나 실패하면 저장하지 않습니다.
 
 키가 모두 없으면 기존 공유 기능은 인증 없이 동작합니다. 한 개만 설정하면 새 편지 저장이 차단됩니다. 두 경우 모두 기존 링크는 읽을 수 있습니다.
