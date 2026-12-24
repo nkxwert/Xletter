@@ -21,7 +21,7 @@ studio.innerHTML=`
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
-<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button></div>
+<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></div>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -47,12 +47,24 @@ themes().forEach(([name,c],i)=>{
 })
 decorate(0)
 const clamp=(a,b,c)=>Math.max(b,Math.min(a,c))
+let centerOffset=0
+function focusView(on){
+ studio.classList.toggle('focused',on)
+ $('#focusView').setAttribute('aria-pressed',String(on))
+ $('#focusView').setAttribute('aria-label',on?'메뉴 표시':'메뉴 숨기기')
+}
+$('#focusView').onclick=()=>focusView(!studio.classList.contains('focused'))
+window.addEventListener('keydown',e=>{if(e.key==='Escape')focusView(false)})
 function render(){
  const w=view.clientWidth,h=view.clientHeight
- fit=Math.min((w-30)/W,(h-24)/H)
+ // Measure the clear space for fitting only. The drawing surface spans the screen.
+ const top=$('nav').offsetHeight+$('#options').offsetHeight
+ const bottom=zoom.offsetTop-6
+ centerOffset=(top+bottom-h)/2
+ fit=Math.max(.05,Math.min((w-30)/W,Math.max(h*.35,bottom-top-24)/H))
  const a=z*fit
  x=clamp(x,-W/2*a-w*.27,W/2*a+w*.27);y=clamp(y,-H/2*a-h*.27,H/2*a+h*.27)
- sheet.style.transform='translate('+x+'px,'+y+'px) scale('+a+')'
+ sheet.style.transform='translate('+x+'px,'+(y+centerOffset)+'px) scale('+a+')'
  zoom.children[1].textContent=Math.round(z*100)+'%'
 }
 function reset(){x=y=0;z=1;render()}
@@ -63,15 +75,16 @@ function magnify(f,u=0,v=0,dx=0,dy=0){
 zoom.children[0].onclick=()=>magnify(.8)
 zoom.children[1].onclick=reset
 zoom.children[2].onclick=()=>magnify(1.25)
-new ResizeObserver(()=>{if(!studio.hidden)render()}).observe(view)
+const resizeObserver=new ResizeObserver(()=>{if(!studio.hidden)render()})
+for(const item of [view,$('nav'),$('#options'),zoom])resizeObserver.observe(item)
 view.addEventListener('wheel',e=>{
  e.preventDefault();let r=view.getBoundingClientRect()
- magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+ magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2-centerOffset)
 },{passive:false})
 let points=new Map(),drag=false
 function metric(){
  let [a,b=a]=points.values(),r=view.getBoundingClientRect()
- return [(a.clientX+b.clientX)/2-r.left-r.width/2,(a.clientY+b.clientY)/2-r.top-r.height/2,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)]
+ return [(a.clientX+b.clientX)/2-r.left-r.width/2,(a.clientY+b.clientY)/2-r.top-r.height/2-centerOffset,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)]
 }
 document.addEventListener('pointerdown',e=>{
  if(!view.contains(e.target))return
@@ -94,6 +107,7 @@ function release(e){points.delete(e.pointerId);if(points.size<2)delete view.data
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
 const reading=()=>mode==='read'||mode==='sample'
 function setMode(m){
+ focusView(false)
  mode=m;studio.dataset.mode=m
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
  $('#heading').textContent=m==='sample'?'도착한 편지':'미리보기'

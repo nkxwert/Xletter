@@ -104,3 +104,19 @@
 #loading #cancel{font-size:14px;color:#eee;margin:20px;padding:9px 16px;border:1px solid #fff6;border-radius:22px}
 @keyframes pulse{from{opacity:.2}to{translate:0 -5px}}
 @keyframes bob{from{rotate:-8deg}to{rotate:6deg;translate:0 -8px}}
+
+/* The toolbars float above a single edge-to-edge drawing surface. */
+#viewport{position:absolute;inset:0;overflow:visible;isolation:isolate}
+#zoom{margin-top:auto;z-index:2;background:#071831d9}
+#studio nav,#settings,#type,#studio .ln-bar{background:rgba(255,253,247,.88);backdrop-filter:blur(6px)}
+#studio #design{background:transparent}
+#options{pointer-events:none}
+#settings,#type,#studio .ln-bar,#studio .ln-pop-dock{pointer-events:auto}
+#studio.focused nav,#studio.focused #options{visibility:hidden}
+#studio.focused #options *{pointer-events:none}
+#zoom #focusView{border-left:1px solid #fff4;margin-left:3px}
+#focusView svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#focusView[aria-pressed=true]{color:#ffda89}
+#warning{z-index:6;pointer-events:none}
+#studio{overflow:clip}
+#studio.focused nav *,#studio.focused #options *{visibility:hidden;pointer-events:none;transition:none}
