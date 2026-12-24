@@ -3,14 +3,14 @@ const vm=require('node:vm'),fs=require('node:fs')
 const {handler}=require('../api/letters')
 const {store}=require('../server/storage')
 const rows=[],assets=new Map()
-const sheet={appendRow:r=>rows.push(r),getRange:(i,col)=>({
+const sheet={getSheetId:()=>0,appendRow:r=>rows.push(r),getRange:(i,col)=>({
  createTextFinder:id=>({matchEntireCell:()=>({findNext:()=>{
   const n=rows.findIndex(r=>r[0]===id)
   return n<0?null:{getRow:()=>n+1}
  }})}),getValue:()=>rows[i-1][col-1]
 })}
 const ctx={
- PropertiesService:{getScriptProperties:()=>({getProperty:()=>'test'})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='XLETTER_SHEET_ID'?'0':'test'})},
  SpreadsheetApp:{openById:()=>({getSheetByName:()=>sheet}),flush(){}},
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
  ContentService:{MimeType:{JSON:'json'},createTextOutput:value=>({setMimeType:()=>JSON.parse(value)})}
@@ -22,4 +22,4 @@ const db=store(async(action,id,record)=>{
  return result.record
 },()=>({doc:id=>({create:async v=>assets.set(id,v),get:async()=>({data:()=>assets.get(id)})})}))
 for(const name of ['APPS_SCRIPT_URL','APPS_SCRIPT_SECRET','FIREBASE_PROJECT_ID','FIREBASE_CLIENT_EMAIL','FIREBASE_PRIVATE_KEY'])process.env[name]='test'
-module.exports={api:handler(db),rows,assets}
+module.exports={ctx,sheet,api:handler(db),rows,assets}

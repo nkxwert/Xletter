@@ -22,3 +22,24 @@ test('invalid letters, unknown links and absent configuration',async()=>{
  delete process.env.APPS_SCRIPT_SECRET
  assert.equal((await run(meta)).code,503)
 })
+test('only the registered Xletter tab can be accessed',()=>{
+ const {ctx,sheet}=require('./mock.cjs')
+ let opens=0,tab=sheet
+ ctx.SpreadsheetApp.openById=id=>{
+  opens++
+  assert.equal(id,'test')
+  return {getSheetByName:name=>{assert.equal(name,'Xletter');return tab}}
+ }
+ const post=extra=>ctx.doPost({postData:{contents:JSON.stringify({
+  action:'get',secret:'test',id:'a'.repeat(64),...extra
+ })}})
+ for(const extra of [{bookId:'other'},{sheet:'private'},{action:'list'},{secret:'wrong'}])
+  assert.equal(post(extra).ok,false)
+ assert.equal(opens,0)
+ assert.equal(post({}).ok,true)
+ tab={...sheet,getSheetId:()=>42}
+ assert.equal(post({}).ok,false)
+ assert.equal(post({action:'put',record:{meta}}).ok,false)
+ tab=null
+ assert.equal(post({}).ok,false)
+})
