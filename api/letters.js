@@ -1,3 +1,4 @@
+const turnstile=require('../server/turnstile')
 const {randomBytes,createHash}=require('node:crypto')
 const {store}=require('../server/storage')
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
@@ -32,6 +33,10 @@ function handler(db=store()){
   res.setHeader('Cache-Control','private, no-store')
   const fail=(status,error)=>res.status(status).json({error})
   if(!['GET','POST'].includes(req.method))return fail(405,'METHOD')
+  if(req.method==='GET'&&req.query.config==='turnstile'){
+   const settings=turnstile.config()
+   return res.status(settings.error?503:200).json(settings)
+  }
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
   const token=write?randomBytes(24).toString('base64url'):req.query.id
@@ -44,6 +49,15 @@ function handler(db=store()){
   const env=process.env
   if(!env.APPS_SCRIPT_URL||!env.APPS_SCRIPT_SECRET)return fail(503,'SETUP')
   if(write&&(req.body.image||req.body.strokes.length)&&!(env.FIREBASE_PROJECT_ID&&env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY))return fail(503,'FIREBASE')
+  if(write){
+   const settings=turnstile.config()
+   if(settings.error)return fail(503,settings.error)
+   if(settings.enabled){
+    try{
+     if(!await turnstile.verify(req.headers['x-turnstile-token']))return fail(403,'CAPTCHA')
+    }catch{return fail(502,'CAPTCHA_LOAD')}
+   }
+  }
   const id=createHash('sha256').update(token).digest('hex')
   try{
    if(write){await db.save(id,req.body);return res.status(201).json({id:token})}

@@ -7,6 +7,6 @@
   },
   "scripts": {
     "build": "sh build.sh",
-    "test": "node --test tests/api.test.cjs"
+    "test": "node --test tests/*.test.cjs"
   }
 }

@@ -1,3 +1,4 @@
+import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
 import LessonNotes from './components/LessonNotes'
 import {PenIcon,HandIcon} from './components/whiteboardIcons'
@@ -22,7 +23,7 @@ studio.innerHTML=`
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></div>
-<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="copy" hidden>링크 복사</button></dialog>
+<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="copy" hidden>링크 복사</button></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -284,9 +285,9 @@ function snapshot(){
  return {text:input.value,w:W,h:H,theme,font:font.value,size:Number(size.value),ink:ink.value,
   bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
 }
-async function requestLetter(id,body){
+async function requestLetter(id,body,captcha){
  const response=await fetch('/api/letters'+(id?'?id='+encodeURIComponent(id):''),{
-  method:id?'GET':'POST',headers:{'Content-Type':'application/json'},body,
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(captcha?{'x-turnstile-token':captcha}:{})},body,
   signal:AbortSignal.timeout(30000),cache:'no-store'
  })
  const result=await response.json()
@@ -294,6 +295,9 @@ async function requestLetter(id,body){
  return result
 }
 const errors={
+ CAPTCHA_SETUP:'인증 설정이 완료되지 않았어요. 관리자에게 알려주세요.',
+ CAPTCHA:'인증이 만료되었거나 완료되지 않았어요. 다시 시도해 주세요.',
+ CAPTCHA_LOAD:'인증 서비스를 불러오지 못했어요. 네트워크를 확인해 주세요.',
  SETUP:'편지 저장소가 아직 연결되지 않았어요. 작성한 내용은 이 화면에 남아 있어요.',
  FIREBASE:'손글씨와 사진을 저장하려면 Firebase 연결이 필요해요.',
  SIZE:'편지 용량이 커요. 사진이나 필기를 줄여주세요.',
@@ -305,23 +309,31 @@ let lastSaved,pending=false
 $('#share').onclick=async()=>{
  if(pending)return
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
- sharing.showModal()
+ if(!sharing.open)sharing.showModal()
+ $('#retry').hidden=true
  copy.hidden=link.hidden=true
  status.textContent='편지를 저장하는 중…'
  pending=true
  try{
   const body=JSON.stringify(snapshot())
   if(lastSaved?.body!==body){
-   const {id}=await requestLetter(null,body)
+   const token=await challenge(sharing,$('#captcha'),status)
+   if(!sharing.open)return
+   status.textContent='편지를 저장하는 중…'
+   const {id}=await requestLetter(null,body,token)
    if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error()
    lastSaved={body,id}
   }
   link.value=location.origin+'/#l/'+lastSaved.id
   copy.hidden=link.hidden=false
   status.textContent='링크를 가진 누구나 이 편지를 읽을 수 있어요. 수정 후에는 새 링크를 만들어 주세요.'
- }catch(e){status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
+ }catch(e){
+  if(e.message==='CLOSED')return
+  $('#retry').hidden=false
+  status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
  finally{pending=false}
 }
+$('#retry').onclick=()=>$('#share').onclick()
 copy.onclick=async()=>{
  link.select()
  try{await navigator.clipboard.writeText(link.value);status.textContent='링크를 복사했어요.'}
