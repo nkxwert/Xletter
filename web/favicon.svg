@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+ <title>Xletter</title>
+ <defs>
+  <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fffbe8"/><stop offset="1" stop-color="#ffdb95"/></linearGradient>
+  <linearGradient id="wax" x2=".4" y2="1"><stop stop-color="#f45140"/><stop offset="1" stop-color="#a51124"/></linearGradient>
+ </defs>
+ <rect width="64" height="64" rx="14" fill="#0b213d"/>
+ <g transform="rotate(-10 32 33)">
+  <rect x="7" y="16" width="50" height="35" rx="4" fill="#efb969"/>
+  <path d="M8 49 32 29 56 49Q55 51 53 51H11Q9 51 8 49" fill="url(#paper)"/>
+  <path d="M8 19 32 39 56 19" fill="none" stroke="#92501d" stroke-width="3"/>
+  <path d="M7.5 18Q8 16 11 16H53Q56 16 56.5 18L32 38Z" fill="url(#paper)"/>
+  <circle cx="32" cy="37" r="9" fill="url(#wax)" stroke="#9e1d1e" stroke-width="1.5"/>
+  <path d="M32 31Q33 36 38 37Q33 38 32 43Q31 38 26 37Q31 36 32 31" fill="#fff2ba"/>
+ </g>
+ <path d="M46 2Q47 8 52 8Q47 9 46 14Q45 9 40 8Q45 8 46 2" fill="#ffdc86"/>
+</svg>
