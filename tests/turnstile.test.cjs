@@ -4,7 +4,7 @@ const {api,rows}=require('./mock.cjs')
 const letter={text:'겨울',w:640,h:880,theme:0,font:'gowun',size:28,ink:'#38261e',bg:1,snow:true,adjust:[100,50,50],strokes:[],image:''}
 async function call(token,query){
  const out={setHeader(){},status(n){this.code=n;return this},json(r){this.data=r}}
- await api({method:query?'GET':'POST',query,body:letter,headers:{'x-vercel-forwarded-for':token?'192.0.2.1':'192.0.2.2','x-policy':'xletter-v1','x-letter-id':query?.id,'content-type':'application/json','x-turnstile-token':token}},out)
+ await api({method:query?'GET':'POST',query,body:letter,headers:{'x-vercel-forwarded-for':token?'192.0.2.1':'192.0.2.2','x-policy':'xletter-v2','x-letter-id':query?.id,'content-type':'application/json','x-turnstile-token':token}},out)
  return out
 }
 test('Turnstile protects writes, never shares secrets and leaves reads available',async t=>{

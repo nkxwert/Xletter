@@ -2,7 +2,7 @@ const {createHash,randomBytes}=require('node:crypto')
 const token=()=>randomBytes(24).toString('base64url')
 const hash=t=>createHash('sha256').update(t).digest('hex')
 const key=t=>typeof t==='string'&&/^[-_A-Za-z0-9]{32}$/.test(t)
-const policy='xletter-v1'
+const policy='xletter-v2'
 const actions=['inbox','submit','flag','react','withdraw','contact','ticket','delete']
 const protectedActions=['submit','flag','contact']
 function screen(text){

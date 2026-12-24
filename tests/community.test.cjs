@@ -15,7 +15,7 @@ test('paused mailbox denies all exchange operations before storage',async()=>{
 })
 async function run(action,secret,body={},consent=true,endpoint=enabled){
  const out={setHeader(){},status(code){this.code=code;return this},json(result){this.data=result}}
- await endpoint({method:'POST',query:{action},headers:{'content-type':'application/json','x-policy':consent?'xletter-v1':'','x-private-key':secret,'x-vercel-forwarded-for':secret},body},out)
+ await endpoint({method:'POST',query:{action},headers:{'content-type':'application/json','x-policy':consent?'xletter-v2':'','x-private-key':secret,'x-vercel-forwarded-for':secret},body},out)
  return out
 }
 const letter={text:'Hope your holiday is full of gentle winter sunshine!',font:'pen',theme:'cream',ink:'#38261e'}
