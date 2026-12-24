@@ -35,3 +35,7 @@ body dialog.postOffice{width:min(94%,490px)}
 @media(max-width:545px){#preferences{bottom:59px;width:94%;font-size:13px}#preferences span{width:100%}}
 @media(max-height:770px){#scene:has(#preferences:not([hidden])){min-height:770px!important}}
 @media(max-width:550px){#scene #hero{top:31%}#scene #legal{gap:2px 10px}}
+#preferences div,#preferences label,.postOffice div:has(>label+label){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
+#preferences label{min-height:32px;cursor:pointer}
+#preferences input{width:16px;height:16px;accent-color:#16453e}
+#preferences:not([hidden]){max-width:min(95%,720px)}
