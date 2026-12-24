@@ -18,7 +18,8 @@ with sync_playwright() as p:
     t.goto(home)
     scripts=t.locator('script[src^="/_vercel/"]')
     assert scripts.count()==0
-    assert t.locator('#preferences').bounding_box()['y']>t.locator('#example').bounding_box()['y']+30
+    assert not t.locator('#preferences').count()
+    t.click('#legal button:nth-child(3)')
     t.get_by_label('Vercel 방문·성능 분석').check()
     t.get_by_text('선택 저장',exact=True).click()
     assert scripts.count()==2

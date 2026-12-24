@@ -1,6 +1,5 @@
 import json
 from playwright.sync_api import sync_playwright
-from consent import approve
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     t=b.new_page(viewport={'width':360,'height':760},reduced_motion='reduce',is_mobile=True,has_touch=True)
@@ -21,8 +20,8 @@ with sync_playwright() as p:
         assert t.locator('#mailbox').count()==0
     t.tap('#hero .red')
     t.tap('button[data-mode=text]');t.fill('textarea','겨울')
-    t.tap('#share');t.tap('#accept button.red');assert t.is_hidden('#link')
-    approve(t);t.wait_for_selector('#link')
+    assert t.is_visible('#sendNotice') and not t.locator('#accept').count()
+    t.tap('#share');t.wait_for_selector('#link')
     owner=t.input_value('#owner input')
     reader=t.input_value('#link')
     assert owner!=reader
@@ -32,4 +31,4 @@ with sync_playwright() as p:
     t.get_by_text('삭제했습니다.',exact=True).wait_for()
     t.goto(reader)
     t.get_by_text('편지를 찾지 못했어요.',exact=False).wait_for()
-    print('community, consent and owner deletion OK')
+    print('community, direct send and owner deletion OK')

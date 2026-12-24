@@ -20,17 +20,17 @@ with sync_playwright() as p:
  t.fill('textarea','임시 편지 QA')
  mode('pen');t.mouse.move(120,330);t.mouse.down();t.mouse.move(195,380,steps=7);t.mouse.up()
  t.wait_for_selector('.ln-layer');saved()
- t.reload();t.tap('#continueDraft');t.wait_for_selector('.ln-layer')
+ t.reload();t.wait_for_selector('.ln-layer')
  assert t.input_value('textarea')=='임시 편지 QA'
  assert t.is_visible('#photoLayer') and t.input_value('#format')=='148,210'
  assert t.input_value('#type select:first-child')=='pen'
  assert t.locator('#design button:nth-child(2)').get_attribute('class')=='chosen'
- other=ctx.new_page();other.goto(url+'#write');other.click('#continueDraft');other.wait_for_selector('.ln-layer')
+ other=ctx.new_page();other.goto(url+'#write');other.wait_for_selector('.ln-layer')
  mode('text');t.fill('textarea','새 내용');saved()
  other.click('button[data-mode=text]');other.fill('textarea','동시 변경')
  expect(other.locator('#draft')).to_have_text('저장 실패')
  other.close()
- t.reload();t.tap('#continueDraft');t.wait_for_selector('.ln-layer')
+ t.reload();t.wait_for_selector('.ln-layer')
  assert t.input_value('textarea')=='새 내용'
  t.tap('#draft');t.on('dialog',lambda d:d.accept());t.tap('#discardDraft')
  t.wait_for_selector('.ln-bar');assert not t.input_value('textarea') and not t.is_visible('#draftDialog')

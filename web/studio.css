@@ -176,3 +176,10 @@
 #draftDialog small{color:#65554c;line-height:1.65}
 #discardDraft{display:flex;margin:22px auto 4px;color:#92262d}
 @media(max-width:610px){#zoom button{width:34px}#zoom button:nth-child(2){width:48px}#studio #draft{width:62px;font-size:12px}}
+#studio:has(#sendNotice:not([hidden])) #zoom{margin-bottom:5px}
+#sendNotice{position:relative;align-self:center;text-align:center;z-index:2;font-size:12px;line-height:1.55;color:white;background:#071831e8;border-radius:12px;padding:4px 12px;margin-bottom:max(5px,env(safe-area-inset-bottom))}
+#studio #sendNotice button{display:inline;color:#ffe4a8;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+#studio.focused #sendNotice{visibility:hidden}
+@media(min-width:540px) and (max-height:480px) and (orientation:landscape){
+ #studio:not([data-mode=read]) #sendNotice{left:calc(var(--side-tools)/2);padding:2px 4px;font-size:11px}
+}
