@@ -497,7 +497,7 @@ $('#share').onclick=async()=>{
 }
 $('#retry').onclick=()=>$('#share').onclick()
 $('#nativeShare').onclick=async()=>{
- try{await navigator.share({title:'Xletter',text:'크리스마스 편지가 도착했어요.',url:link.value})}
+ try{await navigator.share({title:'편지',text:'크리스마스 편지가 도착했어요.',url:link.value})}
  catch(error){if(error.name!=='AbortError')status.textContent='공유 메뉴를 열 수 없어요. 링크를 복사해 주세요.'}
 }
 copy.onclick=async()=>{

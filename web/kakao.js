@@ -32,7 +32,7 @@ if(!/^#l\/[-_A-Za-z0-9]{32}$/.test(hash)){
    try{
     Kakao.Share.sendDefault({
      objectType:'feed',
-     content:{title:'크리스마스 편지가 도착했어요',description:'Xletter에서 편지를 열어 보세요.',
+     content:{title:'편지',description:'소중한 사람에게 나만의 크리스마스 편지를 전해 보세요.',
       imageUrl:'https://xletter.kro.kr/christmas-letter.jpg',imageWidth:1200,imageHeight:630,link},
      buttons:[{title:'편지 열기',link}]
     })
