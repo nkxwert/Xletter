@@ -1,3 +1,4 @@
+import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
 import {policy,initCommunity} from './lib/community'
 import {draft} from './lib/drafts'
@@ -23,7 +24,7 @@ for(let j=0;j<66;j++){let dot=document.createElement('i'),s=Math.random()*3+1;do
 const studio=document.querySelector('#studio')
 import settingsHTML from "./settings.html"
 studio.innerHTML=`
-<div id="loading" hidden><div role="status" aria-live="polite"><div class="mail">✉</div><strong>편지를 가져오는 중…</strong><div class="dots"><span></span><span></span><span></span></div></div><button id="cancel">돌아가기</button></div>
+<div id="loading" hidden><div role="status" aria-live="polite"><div class="mail" aria-hidden="true"><svg width="66" height="52" viewBox="0 0 66 52" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="3" y="5" width="60" height="42" rx="5"/><path d="M5 8l28 22L61 8M5 45l20-21m36 21L41 24"/></svg></div><strong>편지를 가져오는 중…</strong><small></small><div class="dots"><span></span><span></span><span></span></div></div><button id="cancel">돌아가기</button></div>
 <img id="photoLayer" alt="사용자가 선택한 배경 사진" hidden>
 <div class="envelope back" aria-hidden="true"></div>
 <div class="envelope front" aria-hidden="true"><span></span><em>✦</em></div>
@@ -35,7 +36,15 @@ studio.innerHTML=`
 <button data-mode="text"><b>T</b>글쓰기</button>
 <button data-mode="pen"><span id="picon"></span>펜</button>
 <button data-mode="move"><span id="hicon"></span>이동</button></div>
-<strong id="heading"></strong><div id="actions"><button hidden id="report">신고·문의</button><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
+<strong id="heading"></strong><div id="actions"><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
+<div id="reader" hidden>
+<button id="menuToggle" aria-label="편지 메뉴" aria-expanded="false" aria-controls="readActions"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+<div id="readActions" hidden>
+<button id="goHome"><svg viewBox="0 0 24 24"><path d="M4 10l8-7 8 7v11h-6v-7h-4v7H4z"/></svg>홈으로 돌아가기</button>
+<button id="writeNew"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L17 3l4 4L9 19zM14 6l4 4"/></svg>편지 쓰기</button>
+<button id="savePng"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>PNG로 저장</button>
+<button id="report"><svg viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0"/></svg>신고·문의</button>
+</div></div>
 <div id="options">${settingsHTML}
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
@@ -54,7 +63,7 @@ studio.innerHTML=`
  </span></div>
 </div>
 <div id="sendNotice" hidden>만 14세 이상 이용 가능 · 보내면 <button id="terms">이용약관</button>에 동의합니다.<br>편지와 사진은 90일간 링크로 공유돼요. <button id="privacy">개인정보 안내</button></div>
-<button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
+<button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><a id="kakaoShare" hidden target="_blank" rel="noopener noreferrer">카카오톡으로 공유</a><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -94,7 +103,7 @@ function render(){
  // Measure the clear space for fitting only. The drawing surface spans the screen.
  const side=reading()?0:parseFloat(getComputedStyle(studio).getPropertyValue('--side-tools'))||0
  sideOffset=side/2
- const top=$('nav').offsetHeight+(reading()||side?0:84)
+ const top=$('#reader').hidden?$('nav').offsetHeight+(reading()||side?0:84):$('#reader').offsetTop+$('#menuToggle').offsetHeight
  const bottom=zoom.offsetTop-6
  centerOffset=(top+bottom-h)/2
  fit=Math.max(.05,Math.min((w-side-30)/W,Math.max(h*.35,bottom-top-24)/H))
@@ -150,9 +159,12 @@ function setMode(m){
  $('#viewport').setAttribute('aria-label',reading()?'편지 읽기':'편지 편집')
  $('#viewport').tabIndex=0
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
+ toggleMenu(false)
+ $('nav').hidden=m==='sample'||m==='received'
+ $('#reader').hidden=!$('nav').hidden
  $('#report').hidden=m!=='received'
  $('#share').hidden=m==='sample'||m==='received'
- $('#heading').textContent=m==='sample'||m==='received'?'도착한 편지':'미리보기'
+ $('#heading').textContent='미리보기'
  $('#next span').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
  for(const b of studio.querySelectorAll('button[data-mode]')){b.classList.toggle('chosen',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))}
  input.readOnly=m!=='text'
@@ -179,6 +191,30 @@ async function fetchSample(){
  await Promise.all([document.fonts.load('36px pen'),new Promise(done=>setTimeout(done,1250))])
  return sampleText
 }
+function toggleMenu(open){
+ $('#menuToggle').setAttribute('aria-expanded',String(open))
+ $('#readActions').hidden=!open
+}
+$('#menuToggle').onclick=()=>toggleMenu($('#readActions').hidden)
+$('#readActions').addEventListener('click',()=>toggleMenu(false))
+document.addEventListener('pointerdown',e=>{if(!$('#reader').contains(e.target))toggleMenu(false)})
+$('#reader').onfocusout=e=>{if(e.relatedTarget&&!$('#reader').contains(e.relatedTarget))toggleMenu(false)}
+$('#reader').onkeydown=e=>{if(e.key==='Escape'){toggleMenu(false);$('#menuToggle').focus()}}
+$('#goHome').onclick=()=>$('#back').click()
+$('#writeNew').onclick=()=>$('#next').click()
+$('#savePng').onclick=async()=>{
+ const button=$('#savePng')
+ button.disabled=true
+ try{await savePng(sheet,mode==='sample')}
+ catch{warn('PNG를 저장하지 못했어요. 브라우저에서 다시 시도해 주세요.')}
+ finally{button.disabled=false}
+}
+function loadFailed(missing=false){
+ $('#loading').classList.add('failed')
+ $('#loading strong').textContent=missing?errors.MISSING:'편지를 불러오지 못했어요.'
+ $('#loading small').textContent=missing?'받은 링크를 확인해 주세요.':'잠시 후 다시 시도해 주세요.'
+ $('#loading .dots').hidden=true
+}
 $('#cancel').onclick=()=>{requestId++;studio.querySelector('nav').inert=false;$('#loading').hidden=true;home()}
 window.sample=async()=>{
  route('#sample')
@@ -186,6 +222,8 @@ window.sample=async()=>{
  studio.hidden=false
  document.querySelector('#scene').hidden=true
  $('#loading').hidden=false
+ $('#loading').classList.remove('failed')
+ $('#loading small').textContent=''
  $('#loading strong').textContent='편지를 가져오는 중…'
  $('#loading .dots').hidden=false
  studio.querySelector('nav').inert=true
@@ -198,8 +236,7 @@ window.sample=async()=>{
   $('#loading').hidden=true;unseal()
  }catch{
   if(id!==requestId)return
-  $('#loading strong').textContent='편지를 불러오지 못했어요.'
-  $('#loading .dots').hidden=true
+  loadFailed()
  }finally{studio.querySelector('nav').inert=false}
 }
 const sampleText='To. 나의 소중한 친구에게\n\n메리 크리스마스!\n\n올해 첫눈이 오던 날,\n같이 눈사람을 만들던 때가 생각났어.\n네가 둘러 준 빨간 목도리 기억나?\n\n올겨울에도 우리 꼭 만나자.\n따뜻한 연말 보내!\n\n                                 유진이가'
@@ -380,7 +417,7 @@ const errors={
  SIZE:'편지 용량이 커요. 사진이나 필기를 줄여주세요.',
  RATE:'요청이 많아요. 잠시 후 다시 시도해 주세요.',
  INVALID:'편지 내용을 확인해 주세요.',
- MISSING:'편지를 찾지 못했어요. 받은 링크를 확인해 주세요.'
+ MISSING:'편지를 찾지 못했어요.'
 }
 $('#terms').onclick=()=>policy('이용약관')
 $('#privacy').onclick=()=>policy('개인정보처리방침')
@@ -401,7 +438,7 @@ $('#share').onclick=async()=>{
   $('#copyOwner').textContent='관리 링크 복사'
  }
  $('#retry').hidden=true
- $('#nativeShare').hidden=copy.hidden=link.hidden=true
+ $('#kakaoShare').hidden=$('#nativeShare').hidden=copy.hidden=link.hidden=true
  sendNotice.hidden=false
  pending=true
  try{
@@ -425,6 +462,10 @@ $('#share').onclick=async()=>{
    owner.querySelector('input').value=linkOrigin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
   }
   copy.hidden=link.hidden=false
+  if(document.querySelector('meta[name="kakao-js-key"]')){
+   $('#kakaoShare').href='/kakao.html#l/'+lastSaved.id
+   $('#kakaoShare').hidden=false
+  }
   $('#nativeShare').hidden=typeof navigator.share!=='function'
   status.textContent='편지 링크가 만들어졌어요. 링크를 복사하거나 앱으로 공유해 주세요. 관리 링크는 따로 보관해 주세요.'
  }catch(e){
@@ -588,8 +629,7 @@ async function receive(id){
   await applyLetter(data)
   setMode('received');reset();$('#loading').hidden=true;unseal()
  }catch(e){
-  $('#loading .dots').hidden=true
-  $('#loading strong').textContent=e.message==='MISSING'?errors.MISSING:'편지를 불러오지 못했어요. 다시 시도해 주세요.'
+  loadFailed(e.message==='MISSING')
  }
 }
 initCommunity()

@@ -17,7 +17,7 @@ with sync_playwright() as p:
     assert t.url==root
     t.tap('#example')
     t.wait_for_selector('#demo')
-    t.tap('#next')
+    t.tap('#menuToggle');t.tap('#writeNew')
     assert t.input_value('textarea')=='안녕, 겨울'
     t.tap('#share')
     t.wait_for_selector('#link')

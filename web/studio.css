@@ -202,3 +202,18 @@
 @keyframes letterFold{0%{transform:perspective(320px) rotateX(180deg);z-index:-1}49%{z-index:-1}50%{z-index:1}100%{transform:perspective(320px) rotateX(0)}}
 @keyframes letterStamp{0%{opacity:0;transform:scale(1.9) rotate(-20deg)}70%{opacity:1;transform:scale(.85)}100%{transform:none}}
 @keyframes parcelFloat{50%{transform:translateY(-5px) rotate(2deg)}}
+#loading.failed .mail{animation:none;color:#9da6b3;filter:grayscale(1);margin-bottom:10px}
+#loading.failed strong{display:block;font:bold clamp(24px,6vw,34px)/1.4 gowun,serif;color:#fff9ea}
+#loading.failed small{display:block;margin:10px 0 6px;color:#c4cedd;font-size:15px}
+#reader{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:8}
+#studio[data-mode=received] #options,.focused #reader{display:none}
+.unsealing #reader{animation:showControls 2.2s both;pointer-events:none}
+#reader svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#studio #menuToggle{width:44px;height:44px;color:#ffe5ad;background:#091d35e8;border:1px solid #ffe3ae88;border-radius:50%;box-shadow:0 3px 12px #04172b30}
+#studio #menuToggle[aria-expanded=true]{color:#163e35;background:#fff9eb}
+#readActions{position:absolute;top:52px;left:0;background:#fffaf0;border:1px solid #dcc59e;border-radius:18px;padding:7px;box-shadow:0 12px 36px #06101fa6;max-height:calc(100dvh - 84px);overflow:auto}
+#studio #readActions button{justify-content:flex-start;gap:13px;border-radius:12px;padding:12px 16px;width:100%;font:15px/1.4 sans-serif;color:#183c35;text-decoration:none}
+#studio #readActions button:hover{background:#f2e8d6;transform:none}
+#studio #readActions #report{color:#96262b}
+#loading .mail svg{display:block;margin:0 auto 20px}
+#studio #kakaoShare{background:#fee500;display:block;color:#261e00;text-align:center;padding:12px;font-weight:bold;text-decoration:none;border-radius:30px;margin-top:14px}
