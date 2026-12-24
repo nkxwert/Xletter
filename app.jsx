@@ -15,13 +15,14 @@ studio.innerHTML=`
 <button data-mode="text"><b>T</b>글쓰기</button>
 <button data-mode="pen"><span id="picon"></span>펜</button>
 <button data-mode="move"><span id="hicon"></span>이동</button></div>
-<strong id="heading"></strong><button id="next"></button></nav>
+<strong id="heading"></strong><div id="actions"><button id="next"></button><button hidden id="share">링크 만들기</button></div></nav>
 <div id="options">${settingsHTML}
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></div>
+<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="copy" hidden>링크 복사</button></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -58,7 +59,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')focusView(false)})
 function render(){
  const w=view.clientWidth,h=view.clientHeight
  // Measure the clear space for fitting only. The drawing surface spans the screen.
- const top=$('nav').offsetHeight+$('#options').offsetHeight
+ const top=$('nav').offsetHeight+(reading()?0:84)
  const bottom=zoom.offsetTop-6
  centerOffset=(top+bottom-h)/2
  fit=Math.max(.05,Math.min((w-30)/W,Math.max(h*.35,bottom-top-24)/H))
@@ -76,7 +77,7 @@ zoom.children[0].onclick=()=>magnify(.8)
 zoom.children[1].onclick=reset
 zoom.children[2].onclick=()=>magnify(1.25)
 const resizeObserver=new ResizeObserver(()=>{if(!studio.hidden)render()})
-for(const item of [view,$('nav'),$('#options'),zoom])resizeObserver.observe(item)
+for(const item of [view,$('nav'),zoom])resizeObserver.observe(item)
 view.addEventListener('wheel',e=>{
  e.preventDefault();let r=view.getBoundingClientRect()
  magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2-centerOffset)
@@ -105,17 +106,19 @@ window.addEventListener('pointermove',e=>{
 })
 function release(e){points.delete(e.pointerId);if(points.size<2)delete view.dataset.pinching;if(!points.size)drag=false}
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
-const reading=()=>mode==='read'||mode==='sample'
+let camera,received=null
+const reading=()=>mode==='received'||mode==='read'||mode==='sample'
 function setMode(m){
  focusView(false)
  mode=m;studio.dataset.mode=m
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
- $('#heading').textContent=m==='sample'?'도착한 편지':'미리보기'
- $('#next').textContent=m==='sample'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
+ $('#share').hidden=m!=='read'
+ $('#heading').textContent=m==='sample'||m==='received'?'도착한 편지':'미리보기'
+ $('#next').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
  for(const b of studio.querySelectorAll('[data-mode] button[data-mode]'))b.classList.toggle('chosen',b.dataset.mode===m)
  input.readOnly=m!=='text'
  input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
- notes.render(<LessonNotes onStrokes={list=>strokes=list} editing={mode==='pen'&&!studio.hidden}/>)
+ notes.render(<LessonNotes initial={received?.strokes||[]} onStrokes={list=>strokes=list} editing={mode==='pen'&&!studio.hidden}/>)
  render()
 }
 for(const b of studio.querySelectorAll('button[data-mode]'))b.onclick=()=>setMode(b.dataset.mode)
@@ -151,15 +154,18 @@ window.sample=async()=>{
 }
 const sampleText='To. 나의 소중한 친구에게\n\n메리 크리스마스!\n\n올해 첫눈이 오던 날,\n같이 눈사람을 만들던 때가 생각났어.\n네가 둘러 준 빨간 목도리 기억나?\n\n올겨울에도 우리 꼭 만나자.\n따뜻한 연말 보내!\n\n                                 유진이가'
 $('#back').onclick=()=>{
- if(mode==='read'){setMode(last);reset();return}
+ if(mode==='received'){location.replace('/');location.reload();return}
+ if(mode==='read'){resume();return}
  if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme)}
  home()
 }
 $('#next').onclick=()=>{
  if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme);window.start();return}
- if(reading())setMode(last);else {last=mode;setMode('read');unseal()}
- reset()
+ if(mode==='received'){location.replace('/#write');location.reload();return}
+ if(reading()){resume();return}
+ last=mode;camera={x,y,z};setMode('read');reset();unseal()
 }
+function resume(){setMode(last);({x,y,z}=camera);render()}
 let previous='',timer
 function fits(){input.scrollTop=0;return input.scrollHeight<=input.clientHeight+1}
 function warn(message='한 장에 들어가는 분량을 넘었어요.'){$('#warning').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('#warning').textContent='',2600)}
@@ -260,4 +266,96 @@ function unseal(){
 }
 $('#opening').onclick=()=>$('#opening').hidden=true
 
-if(location.hash==='#write')window.start();else if(location.hash==='#sample')window.sample()
+const sharing=$('#sharing'),link=$('#link'),copy=$('#copy'),status=$('#status')
+sharing.querySelector('.close').onclick=()=>sharing.close()
+function snapshot(){
+ const [font,size,ink]=$('#type').children
+ const selected=Array.from(choices.children).findIndex(el=>el.classList.contains('chosen'))
+ const bg=selected===5?'photo':selected===4?$('#solid').value:Math.max(0,selected)
+ let image=''
+ if(bg==='photo'){
+  const img=$('#photoLayer'),canvas=document.createElement('canvas')
+  const factor=Math.min(1,1440/Math.max(img.naturalWidth,img.naturalHeight))
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*factor))
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*factor))
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+  image=canvas.toDataURL('image/jpeg',.76)
+ }
+ return {text:input.value,w:W,h:H,theme,font:font.value,size:Number(size.value),ink:ink.value,
+  bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
+}
+async function requestLetter(id,body){
+ const response=await fetch('/api/letters'+(id?'?id='+encodeURIComponent(id):''),{
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json'},body,
+  signal:AbortSignal.timeout(30000),cache:'no-store'
+ })
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error)
+ return result
+}
+const errors={
+ SETUP:'편지 저장소가 아직 연결되지 않았어요. 작성한 내용은 이 화면에 남아 있어요.',
+ FIREBASE:'손글씨와 사진을 저장하려면 Firebase 연결이 필요해요.',
+ SIZE:'편지 용량이 커요. 사진이나 필기를 줄여주세요.',
+ RATE:'요청이 많아요. 잠시 후 다시 시도해 주세요.',
+ INVALID:'편지 내용을 확인해 주세요.',
+ MISSING:'편지를 찾지 못했어요. 받은 링크를 확인해 주세요.'
+}
+let lastSaved,pending=false
+$('#share').onclick=async()=>{
+ if(pending)return
+ if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
+ sharing.showModal()
+ copy.hidden=link.hidden=true
+ status.textContent='편지를 저장하는 중…'
+ pending=true
+ try{
+  const body=JSON.stringify(snapshot())
+  if(lastSaved?.body!==body){
+   const {id}=await requestLetter(null,body)
+   if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error()
+   lastSaved={body,id}
+  }
+  link.value=location.origin+'/#l/'+lastSaved.id
+  copy.hidden=link.hidden=false
+  status.textContent='링크를 가진 누구나 이 편지를 읽을 수 있어요. 수정 후에는 새 링크를 만들어 주세요.'
+ }catch(e){status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
+ finally{pending=false}
+}
+copy.onclick=async()=>{
+ link.select()
+ try{await navigator.clipboard.writeText(link.value);status.textContent='링크를 복사했어요.'}
+ catch{status.textContent='선택한 링크를 복사해 주세요.'}
+}
+async function receive(id){
+ const current=++requestId
+ studio.hidden=false;$('#loading').hidden=false
+ document.querySelector('#scene').hidden=true
+ $('#cancel').onclick=()=>location.assign('/')
+ try{
+  if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('MISSING')
+  const data=await requestLetter(id)
+  if(current!==requestId)return
+  received=data
+  dimensions(data.w,data.h);decorate(data.theme)
+  input.value=data.text
+  Object.assign(input.style,{fontFamily:data.font,fontSize:data.size+'px',color:data.ink})
+  if(data.bg==='photo'){
+   $('#photoLayer').src=data.image
+   await $('#photoLayer').decode()
+   ;[scale,left,top].forEach((el,i)=>el.value=data.adjust[i])
+   choose(photo,'#101727')
+  }else if(typeof data.bg==='string')choose($('#solid'),data.bg)
+  else choices.children[data.bg].click()
+  $('#motion input').checked=data.snow&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  snowToggle()
+  await document.fonts.load(data.size+'px '+data.font)
+  setMode('received');reset();$('#loading').hidden=true;unseal()
+ }catch(e){
+  $('#loading .dots').hidden=true
+  $('#loading strong').textContent=e.message==='MISSING'?errors.MISSING:'편지를 불러오지 못했어요. 다시 시도해 주세요.'
+ }
+}
+if(location.hash.startsWith('#l/'))receive(location.hash.slice(3))
+else if(location.hash==='#write')window.start()
+else if(location.hash==='#sample')window.sample()

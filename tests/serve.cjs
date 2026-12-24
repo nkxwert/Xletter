@@ -1,0 +1,17 @@
+const {api}=require('./mock.cjs')
+const fs=require('node:fs')
+require('node:http').createServer(async(req,res)=>{
+ const u=new URL(req.url,'http://localhost')
+ if(u.pathname==='/api/letters'){
+  let body=''
+  for await(const chunk of req)body+=chunk
+  req.body=body?JSON.parse(body):null;req.query=Object.fromEntries(u.searchParams)
+  res.status=n=>{res.statusCode=n;return res}
+  res.json=data=>res.end(JSON.stringify(data))
+  return api(req,res)
+ }
+ const file=u.pathname==='/'?'index.html':u.pathname.slice(1)
+ if(!/^[a-z0-9.-]+$/i.test(file)||!fs.existsSync('web/'+file)){res.writeHead(404);return res.end()}
+ res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'application/javascript','png':'image/png'})[file.split('.').pop()]||'application/octet-stream')
+ fs.createReadStream('web/'+file).pipe(res)
+}).listen(3189,'127.0.0.1')

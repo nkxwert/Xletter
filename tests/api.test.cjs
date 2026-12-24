@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),test=require('node:test')
+const {api,rows,assets}=require('./mock.cjs')
+async function run(body,id){
+ const out={setHeader(){},status(n){this.code=n;return this},json(result){this.result=result}}
+ await api({headers:{'content-type':'application/json'},method:body?'POST':'GET',query:{id},body},out)
+ return out
+}
+const meta={text:'=1+1 메리 크리스마스',w:640,h:880,theme:0,font:'gowun',size:28,ink:'#38261e',bg:1,snow:true,adjust:[100,50,50],strokes:[],image:''}
+test('text-only and handwritten round trips through Apps Script',async()=>{
+ const a=await run(meta)
+ assert.equal(a.code,201);assert.deepEqual((await run(null,a.result.id)).result,meta)
+ assert.equal(assets.size,0)
+ const written={...meta,strokes:[{anchor:'page',tool:'pen',size:3,sl:.2,color:'#112233',points:[[1,2],[4,5]]}]}
+ const b=await run(written)
+ assert.deepEqual((await run(null,b.result.id)).result,written)
+ assert.equal(assets.size,1);assert(!rows[1][2].includes('points'))
+ assert(!rows[0][2].startsWith('='));assert.notEqual(rows[0][0],a.result.id)
+})
+test('invalid letters, unknown links and absent configuration',async()=>{
+ assert.equal((await run({...meta,font:'bad'})).code,400)
+ assert.equal((await run(null,'x'.repeat(32))).code,404)
+ delete process.env.APPS_SCRIPT_SECRET
+ assert.equal((await run(meta)).code,503)
+})

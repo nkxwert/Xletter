@@ -1,10 +1,12 @@
 {
   "dependencies": {
     "esbuild": "^0.28.2",
+    "firebase-admin": "^14.7.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "scripts": {
-    "build": "sh build.sh"
+    "build": "sh build.sh",
+    "test": "node --test tests/api.test.cjs"
   }
 }

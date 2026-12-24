@@ -139,11 +139,11 @@ const TOOLS = [
   { key: "eraser", label: "지우개" },
 ];
 
-export default function LessonNotes({ editing, onStrokes }) {
+export default function LessonNotes({ editing, onStrokes, initial }) {
   const [barState, setBarState] = useState("open"); // "open" | "closing" | "closed"
   useEffect(() => { if (!editing) setPopover(null); }, [editing]);
   const open = editing && barState === "open";
-  const [hist, setHist] = useState({ past: [], present: [], future: [] });
+  const [hist, setHist] = useState({ past: [], present: initial, future: [] });
   useEffect(() => { onStrokes(hist.present); }, [hist.present, onStrokes]);
   const [tool, setTool] = useState("pen");
   const [colors, setColors] = useState({ pen: COLORS[0], hl: COLORS[3] });

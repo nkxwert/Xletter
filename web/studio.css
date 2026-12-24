@@ -120,3 +120,12 @@
 #warning{z-index:6;pointer-events:none}
 #studio{overflow:clip}
 #studio.focused nav *,#studio.focused #options *{visibility:hidden;pointer-events:none;transition:none}
+#actions{display:flex;gap:8px;align-items:center}
+#studio #share{background:#a92c32;border-radius:32px;color:white;padding:11px 15px;font-weight:bold}
+#studio[data-mode=read] #next{background:none;color:#215445;padding:8px}
+#sharing{max-width:min(92vw,390px)}
+#sharing .close{font-size:25px}
+#status{line-height:1.6;margin:16px 0 4px;word-break:keep-all}
+#link{background:#fff;border:1px solid #d9ccaf;border-radius:8px;padding:10px;width:100%}
+#studio #warning{max-width:90vw;white-space:normal;text-align:center}
+@media(max-width:420px){#studio #share{font-size:13px;padding:10px}#studio[data-mode=read] #heading{font-size:14px}}
