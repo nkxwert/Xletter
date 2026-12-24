@@ -40,6 +40,8 @@ with sync_playwright() as p:
         t.set_viewport_size({'width':width,'height':height})
         t.wait_for_timeout(150)
         settings=t.locator('#settings').bounding_box()
+        clear=t.locator('#clearLetter').bounding_box()
+        assert clear['x']+clear['width']<=width
         assert t.locator('#sheet').bounding_box()['x']>settings['x']+settings['width']
         t.tap('button[data-mode=pen]')
         paper=t.locator('#sheet').bounding_box()

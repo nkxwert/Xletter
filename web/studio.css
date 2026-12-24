@@ -217,3 +217,20 @@
 #studio #readActions #report{color:#96262b}
 #loading .mail svg{display:block;margin:0 auto 20px}
 #studio #kakaoShare{background:#fee500;display:block;color:#261e00;text-align:center;padding:12px;font-weight:bold;text-decoration:none;border-radius:30px;margin-top:14px}
+#studio #clearLetter{width:56px;border-left:1px solid #fff4;color:#ffd3ce;font-size:13px}
+@media(max-width:610px){#studio #clearLetter{width:48px;font-size:12px}}
+@media(max-width:820px){
+ #studio #modes button,#studio:not(:is([data-mode=read],[data-mode=received],[data-mode=sample])) #next{
+  display:grid;grid-template-rows:21px 15px;place-items:center;align-content:center;line-height:15px;gap:3px
+ }
+ #studio #modes b,#studio #picon,#studio #hicon{display:grid;place-items:center;height:21px}
+}
+#studio[data-mode=read] #heading{margin-right:auto;margin-left:12px}
+@media(min-width:821px){#studio[data-mode=read] #heading{position:absolute;left:50%;transform:translateX(-50%);margin:0}}
+@media(min-width:540px) and (max-width:600px) and (max-height:480px) and (orientation:landscape){
+ #studio #zoom{padding-inline:2px}
+ #studio #zoom button{width:30px}
+ #studio #zoom button:nth-child(2){width:42px}
+ #studio #zoom #draft{width:53px}
+ #studio #zoom #clearLetter{width:40px}
+}

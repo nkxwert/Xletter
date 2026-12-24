@@ -51,7 +51,7 @@ studio.innerHTML=`
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
-<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button></div>
+<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button><button id="clearLetter" aria-label="편지 초기화">초기화</button></div>
 <dialog id="draftDialog" aria-labelledby="draftTitle"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
 <small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
 <button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
@@ -170,7 +170,7 @@ function setMode(m){
  for(const b of studio.querySelectorAll('button[data-mode]')){b.classList.toggle('chosen',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))}
  input.readOnly=m!=='text'
  input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
- draftButton.hidden=reading()
+ draftButton.hidden=$('#clearLetter').hidden=reading()
  notes.render(<LessonNotes key={editorKey} initial={received?.strokes||initialStrokes} onStrokes={updateStrokes} editing={mode==='pen'&&!studio.hidden}/>)
  render()
 }
@@ -255,7 +255,7 @@ $('#next').onclick=()=>{
 }
 function resume(){setMode(last);({x,y,z}=camera);render()}
 let previous='',timer
-function fits(){input.scrollTop=0;return input.scrollHeight<=input.clientHeight+1}
+function fits(){input.scrollTop=0;return !input.value||input.scrollHeight<=input.clientHeight+1}
 function warn(message='한 장에 들어가는 분량을 넘었어요.'){$('#warning').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('#warning').textContent='',2600)}
 input.oninput=()=>{if(!fits()){input.value=previous;warn()}else previous=input.value}
 input.onscroll=()=>input.scrollTop=0
@@ -284,13 +284,53 @@ function dimensions(w,h){
  Object.assign(sheet.style,{width:w+'px',height:h+'px',marginLeft:-w/2+'px',marginTop:-h/2+'px'})
  decorate(theme)
 }
-function resizePaper(w,h){
+let rotationSource
+function fitInk(list,w,h){
+ if(!list.length)return list
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity,pad=0
+ for(const stroke of list){
+  pad=Math.max(pad,stroke.size/2+2)
+  for(const [px,py] of stroke.points){
+   left=Math.min(left,px);right=Math.max(right,px)
+   top=Math.min(top,py);bottom=Math.max(bottom,py)
+  }
+ }
+ if(left>=pad&&right<=w-pad&&top>=pad&&bottom<=h-pad)return list
+ const scale=Math.min(1,(w-2*pad)/(right-left||1),(h-2*pad)/(bottom-top||1))
+ const dx=clamp(0,pad-left*scale,w-pad-right*scale)
+ const dy=clamp(0,pad-top*scale,h-pad-bottom*scale)
+ return list.map(s=>({...s,size:Math.max(1,Math.round(s.size*scale)),
+  points:s.points.map(([a,b])=>[Math.round((a*scale+dx)*10)/10,Math.round((b*scale+dy)*10)/10])}))
+}
+function resizePaper(w,h,turn=false){
  const oldW=W,oldH=H
+ const size=$('#type').children[1],oldSize=size.selectedIndex
+ const source=turn&&rotationSource?.version===changes?rotationSource:null
+ const before={list:strokes,index:oldSize}
  dimensions(w,h)
- if(!fits()||strokes.some(s=>s.points.some(([a,b])=>w<oldW&&a+s.size/2>w||h<oldH&&b+s.size/2>h))){
+ const useSize=index=>{
+  size.selectedIndex=index
+  input.style.fontSize=size.value+'px'
+  size.dispatchEvent(new Event('restored'))
+ }
+ if(turn){
+  if(source)useSize(source.index)
+  while(!fits()&&size.selectedIndex>0)useSize(size.selectedIndex-1)
+ }
+ const clipped=!turn&&strokes.some(s=>s.points.some(([a,b])=>w<oldW&&a+s.size/2>w||h<oldH&&b+s.size/2>h))
+ if(!fits()||clipped){
   dimensions(oldW,oldH)
-  warn('글이나 그림이 잘려요. 더 큰 규격을 골라주세요.')
- }else {reset();reveal();changed()}
+  useSize(oldSize)
+  warn(turn?'글이 한 장에 들어가지 않아요. 줄바꿈을 줄여 주세요.':'글이나 그림이 잘려요. 더 큰 규격을 골라주세요.')
+ }else{
+  const next=turn?(source?.list??fitInk(strokes,w,h)):strokes
+  if(next!==strokes){
+   initialStrokes=strokes=next
+   setMode(mode)
+  }
+  reset();reveal();changed()
+  rotationSource=turn&&!source?{...before,version:changes}:null
+ }
  syncSize()
 }
 format.onchange=()=>{
@@ -298,7 +338,7 @@ format.onchange=()=>{
  resizePaper(...format.value.split(',').map(n=>Number(n)*4))
 }
 $('#size form').onsubmit=e=>{e.preventDefault();resizePaper(widthField.value*4,heightField.value*4)}
-$('#rotate').onclick=()=>resizePaper(H,W)
+$('#rotate').onclick=()=>resizePaper(H,W,true)
 const backgrounds=['','radial-gradient(ellipse at 10% 95%, #57b9ac,transparent 66%),linear-gradient(135deg,#111637,#4b4787 75%,#c991ad)','radial-gradient(ellipse at top,#2c6659,#082d29)','radial-gradient(ellipse at top,#a34848,#48111e)']
 const choices=$('#choices'),photo=$('#photo'),file=$('#upload')
 const [scale,left,top]=$('#adjust').querySelectorAll('input')
@@ -507,7 +547,7 @@ copy.onclick=async()=>{
 }
 const draftButton=$('#draft'),draftDialog=$('#draftDialog')
 let opened=false,starting=false,restoring=false,dirty=false,draftTimer,changes=0,editorKey=0
-let initialStrokes=[],draftRecord
+let initialStrokes=strokes,draftRecord
 function activeEditor(){
  return opened&&!restoring&&!received&&!studio.hidden&&mode!=='sample'
 }
@@ -537,7 +577,7 @@ async function flushDraft(){
 function updateStrokes(list){
  if(strokes===list)return
  strokes=list
- if(list!==initialStrokes)changed()
+ changed()
 }
 function showDraftDialog(restore){
  $('#draftTitle').textContent=restore?'쓰던 편지가 있어요':'이 기기의 임시저장'
@@ -594,8 +634,8 @@ async function restoreDraft(){
   $('#draftInfo').textContent='임시 편지를 열 수 없어요. 다시 시도해 주세요.'
  }finally{restoring=false}
 }
-$('#discardDraft').onclick=async()=>{
- if(!confirm('이 기기의 임시 편지를 지우고 새로 쓸까요? 이미 공유한 링크는 유지됩니다.'))return
+$('#clearLetter').onclick=$('#discardDraft').onclick=async()=>{
+ if(!confirm('글과 손글씨, 사진, 꾸미기 설정과 이 기기의 임시 편지를 지우고 처음부터 쓸까요? 이미 보낸 편지는 그대로 남아요.'))return
  clearTimeout(draftTimer);dirty=false
  try{await draft(null);route('#write');location.reload()}
  catch(e){draftDialog.close();draftError(e);if(starting){starting=false;home()}}

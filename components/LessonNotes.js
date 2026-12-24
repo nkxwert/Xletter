@@ -144,6 +144,16 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
   useEffect(() => { if (!editing) setPopover(null); }, [editing]);
   const open = editing && barState === "open";
   const [hist, setHist] = useState({ past: [], present: initial, future: [] });
+  // A paper turn replaces coordinates in stroke order. Keep the pen settings
+  // and remap shared strokes in undo and redo snapshots as well.
+  useEffect(() => {
+    setHist(h => {
+      if (h.present === initial || h.present.length !== initial.length) return h;
+      const moved = new Map(h.present.map((stroke, i) => [stroke, initial[i]]));
+      const remap = list => list.map(stroke => moved.get(stroke) ?? stroke);
+      return { past: h.past.map(remap), present: initial, future: h.future.map(remap) };
+    });
+  }, [initial]);
   useEffect(() => { onStrokes(hist.present); }, [hist.present, onStrokes]);
   const [tool, setTool] = useState("pen");
   const [colors, setColors] = useState({ pen: COLORS[0], hl: COLORS[3] });
