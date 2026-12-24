@@ -14,7 +14,7 @@ function classify(e){
  return Number.isInteger(e.code)?e.code:'unknown'
 }
 async function main(){
- if(process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='main'||!process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Validate service account input formatting'))return
+ if(process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='main'||!process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Accept complete PKCS8 input'))return
  report.stage='init'
  const {cert,initializeApp}=require('firebase-admin/app')
  const {initializeFirestore}=require('firebase-admin/firestore')
@@ -48,6 +48,6 @@ async function main(){
  report.stage='done'
 }
 main().catch(e=>{report.failure=classify(e)}).finally(()=>{
- fs.writeFileSync('web/asset-check.json',JSON.stringify(report))
+ fs.writeFileSync('web/asset-result.json',JSON.stringify(report))
  process.exit(0)
 })

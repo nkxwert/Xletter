@@ -7,7 +7,19 @@ function clean(value){
 function normalizePem(value){
  const text=clean(value).replace(/(?:\\+r)?\\+n|\r\n?/g,'\n')
  const pem=text.match(/-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY)-----([\s\S]+?)-----END \1-----/)
- if(!pem)return text
+ if(!pem){
+  // Support a complete PKCS#8 DER key pasted as base64, without PEM labels.
+  // Require an actual RSA key accepted by the platform, never infer missing bytes.
+  const raw=text.replace(/^-----BEGIN PRIVATE KEY-----/,'').replace(/-----END PRIVATE KEY-----$/,'').replace(/[\s\u200b\ufeff]/g,'')
+  if(!/^MII[A-Za-z0-9+/]+=*$/.test(raw))return text
+  try{
+   const der=Buffer.from(raw,'base64')
+   const key=require('node:crypto').createPrivateKey({key:der,format:'der',type:'pkcs8'})
+   if(key.asymmetricKeyType==='rsa'&&der.equals(key.export({format:'der',type:'pkcs8'})))
+    return key.export({format:'pem',type:'pkcs8'})
+  }catch{}
+  return text
+ }
  const base64=pem[2].replace(/[\s\u200b\ufeff]/g,'')
  if(!/^[a-zA-Z0-9+/]+={0,2}$/.test(base64))return text
  return ['-----BEGIN '+pem[1]+'-----',...base64.match(/.{1,64}/g),'-----END '+pem[1]+'-----',''].join('\n')
