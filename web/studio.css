@@ -186,7 +186,8 @@
 .parcel .pocket{inset:0;overflow:hidden;border-radius:5px;background:linear-gradient(115deg,#f7d69a,#e8ae64);clip-path:polygon(0 0,50% 59%,100% 0,100% 100%,0 100%)}
 .parcel .pocket:after{content:"";position:absolute;inset:0;background:linear-gradient(#d89648,#ffe1a5);clip-path:polygon(0 100%,50% 42%,100% 100%)}
 .parcel .flap{inset:0 0 38%;background:linear-gradient(#ffebc3,#e7b56f);clip-path:polygon(0 0,100% 0,52% 98%,48% 98%);transform-origin:50% 0;animation:letterFold .52s .54s ease-in-out both}
-.parcel .wax{z-index:2;width:34px;height:34px;left:56px;top:34px;text-align:center;font:21px/34px serif;color:#ffdfa0;border-radius:48% 54% 46% 55%;background:radial-gradient(circle at 36% 25%,#c73732,#790f1a);box-shadow:0 3px 4px #6e2b1c55,inset 0 0 0 2px #aa2728,inset 0 0 0 3px #ef986f;animation:letterStamp .32s 1s ease-out both}
+.parcel .wax{z-index:2;width:34px;height:34px;inset:0;margin:auto;display:grid;place-items:center;color:#ffdfa0;border-radius:50%;background:radial-gradient(circle at 36% 25%,#c73732,#790f1a);box-shadow:0 3px 4px #6e2b1c55,inset 0 0 0 2px #aa2728,inset 0 0 0 3px #ef986f;animation:letterStamp .32s 1s ease-out both}
+.parcel .wax svg{display:block;width:22px;height:22px}
 @keyframes letterInsert{from{transform:translateY(-61px) rotate(-6deg)}to{transform:none}}
 @keyframes letterFold{0%{transform:perspective(320px) rotateX(180deg);z-index:-1}49%{z-index:-1}50%{z-index:1}100%{transform:perspective(320px) rotateX(0)}}
 @keyframes letterStamp{0%{opacity:0;transform:scale(1.9) rotate(-20deg)}70%{opacity:1;transform:scale(.85)}100%{transform:none}}

@@ -26,5 +26,10 @@ with sync_playwright() as p:
  t.emulate_media(reduced_motion='no-preference')
  t.click('#retry');t.wait_for_selector('#captcha');t.evaluate("options.callback('test-response')")
  t.wait_for_selector('#packing');assert t.is_hidden('#link')
+ assert t.evaluate('''()=>{
+  const seal=document.querySelector('.wax'),flake=seal.querySelector('svg')
+  const a=seal.getBoundingClientRect(),b=flake.getBoundingClientRect()
+  return Math.abs(a.x+a.width/2-b.x-b.width/2)<0.1 && Math.abs(a.y+a.height/2-b.y-b.height/2)<0.1
+ }''')
  t.wait_for_selector('#link');assert t.is_hidden('#packing') and t.is_hidden('#sendNotice');assert posts==['test-response']
  print('widget cancel, error, retry, save passed')

@@ -44,7 +44,11 @@ Error generating stack: `+n.message+`
 <button class="red" id="continueDraft"></button><button id="discardDraft">\uC784\uC2DC \uD3B8\uC9C0 \uC0AD\uC81C</button></dialog>
 <dialog id="sharing" aria-label="\uD3B8\uC9C0 \uACF5\uC720"><button class="close" aria-label="\uB2EB\uAE30">\xD7</button><h2>\uD3B8\uC9C0 \uACF5\uC720</h2><div id="status" role="status"></div><div id="captcha" hidden></div>
 <div id="packing" hidden aria-hidden="true">
- <div class="parcel"><span class="note">\u2665</span><span class="pocket"></span><span class="flap"></span><span class="wax">\u2744</span></div>
+ <div class="parcel"><span class="note">\u2665</span><span class="pocket"></span><span class="flap"></span><span class="wax">
+  <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+   ${[0,60,120].map(t=>`<path transform="rotate(${t})" d="M0-10V10M-3-8L0-5L3-8M-3 8L0 5L3 8"/>`).join("")}
+  </svg>
+ </span></div>
 </div>
 <div id="sendNotice" hidden>\uB9CC 14\uC138 \uC774\uC0C1 \uC774\uC6A9 \uAC00\uB2A5 \xB7 \uBCF4\uB0B4\uBA74 <button id="terms">\uC774\uC6A9\uC57D\uAD00</button>\uC5D0 \uB3D9\uC758\uD569\uB2C8\uB2E4.<br>\uD3B8\uC9C0\uC640 \uC0AC\uC9C4\uC740 90\uC77C\uAC04 \uB9C1\uD06C\uB85C \uACF5\uC720\uB3FC\uC694. <button id="privacy">\uAC1C\uC778\uC815\uBCF4 \uC548\uB0B4</button></div>
 <button class="red" id="retry" hidden>\uB2E4\uC2DC \uC2DC\uB3C4</button><input readonly aria-label="\uD3B8\uC9C0 \uB9C1\uD06C" id="link" hidden><button class="red" id="nativeShare" hidden>\uC571\uC73C\uB85C \uACF5\uC720</button><button class="red" id="copy" hidden>\uB9C1\uD06C \uBCF5\uC0AC</button><details hidden id="owner"><summary>\uBCF4\uB0B8 \uC0AC\uB78C \uC804\uC6A9 \xB7 \uAD00\uB9AC \uB9C1\uD06C \uBCF4\uAD00</summary><small>\uC774 \uC8FC\uC18C\uB85C \uD3B8\uC9C0\uB97C \uC0AD\uC81C\uD560 \uC218 \uC788\uC5B4\uC694. \uACF5\uC720\uD558\uC9C0 \uB9D0\uACE0 \uB530\uB85C \uBCF5\uC0AC\uD574 \uB450\uC138\uC694.</small><input readonly aria-label="\uBE44\uACF5\uAC1C \uAD00\uB9AC \uB9C1\uD06C"><button id="copyOwner">\uAD00\uB9AC \uB9C1\uD06C \uBCF5\uC0AC</button></details></dialog>

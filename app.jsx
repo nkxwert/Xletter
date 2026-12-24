@@ -44,7 +44,11 @@ studio.innerHTML=`
 <button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
 <dialog id="sharing" aria-label="편지 공유"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div>
 <div id="packing" hidden aria-hidden="true">
- <div class="parcel"><span class="note">♥</span><span class="pocket"></span><span class="flap"></span><span class="wax">❄</span></div>
+ <div class="parcel"><span class="note">♥</span><span class="pocket"></span><span class="flap"></span><span class="wax">
+  <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+   ${[0,60,120].map(angle=>`<path transform="rotate(${angle})" d="M0-10V10M-3-8L0-5L3-8M-3 8L0 5L3 8"/>`).join('')}
+  </svg>
+ </span></div>
 </div>
 <div id="sendNotice" hidden>만 14세 이상 이용 가능 · 보내면 <button id="terms">이용약관</button>에 동의합니다.<br>편지와 사진은 90일간 링크로 공유돼요. <button id="privacy">개인정보 안내</button></div>
 <button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
