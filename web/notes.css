@@ -1,0 +1,469 @@
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #c4c7be;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.site-settings button.switch.on,
+.switch.on {
+  background: var(--accent);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.switch.on .switch-knob {
+  transform: translateX(18px);
+}
+
+/* ---- 논술형 수업 필기 ----
+   펜 버튼·필기 막대의 아래 여백은 "기본 여백"과 "화면 아래 안전 영역" 중 큰 쪽만 씀.
+   (둘을 더하면 크롬에서 스크롤해 주소창이 숨을 때 안전 영역이 생기며 막대가 위로 떠오름) */
+.page.has-notes {
+  padding-bottom: 160px;
+}
+
+/* 필기는 문제 카드마다 붙은 캔버스에 그려서, 스크롤할 때 다시 그리지 않습니다 */
+[data-note-anchor],
+[data-note-root] {
+  position: relative;
+}
+
+.ln-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 필기 중에는 끌어도 글자가 선택되지 않게 */
+.ln-drawing,
+.ln-drawing body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ln-drawing textarea,
+.ln-drawing input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ln-fab {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 60;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.ln-fab svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ln-fab.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-raised);
+}
+
+.ln-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 72px;
+  padding: 0 14px 0 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 36px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 28px rgba(0, 0, 0, 0.14);
+  transform-origin: 100% 100%;
+  animation: ln-up 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.12);
+}
+
+/* 열 때: 펜 버튼 쪽(오른쪽 아래)에서 커지며 올라오고, 펜들이 차례로 쏙 올라옴 / 닫을 때: 반대로 */
+@keyframes ln-up {
+  from { opacity: 0; transform: translate(-50%, 24px) scale(0.86); }
+}
+
+.ln-bar.closing {
+  animation: ln-down 0.2s ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes ln-down {
+  to { opacity: 0; transform: translate(-50%, 24px) scale(0.86); }
+}
+
+@keyframes ln-up-m {
+  from { opacity: 0; transform: translateY(24px) scale(0.9); }
+}
+
+@keyframes ln-down-m {
+  to { opacity: 0; transform: translateY(24px) scale(0.9); }
+}
+
+.ln-bar:not(.closing) .ln-tool {
+  animation: ln-tool-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+
+.ln-bar:not(.closing) .ln-tool:nth-child(1) { animation-delay: 0.08s; }
+.ln-bar:not(.closing) .ln-tool:nth-child(2) { animation-delay: 0.13s; }
+.ln-bar:not(.closing) .ln-tool:nth-child(3) { animation-delay: 0.18s; }
+
+@keyframes ln-tool-in {
+  from { transform: translateY(72px); }
+}
+
+.ln-bar:not(.closing) .ln-colors,
+.ln-bar:not(.closing) .ln-group,
+.ln-bar:not(.closing) > .ln-round {
+  animation: ln-fade-in 0.3s ease-out 0.1s backwards;
+}
+
+@keyframes ln-fade-in {
+  from { opacity: 0; transform: scale(0.8); }
+}
+
+/* 굵기·색·더 보기 창: 살짝 커지며 나타남 */
+.ln-pop {
+  transform-origin: 50% 100%;
+  animation: ln-pop-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+@keyframes ln-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ln-bar,
+  .ln-bar.closing,
+  .ln-bar .ln-tool,
+  .ln-bar .ln-colors,
+  .ln-bar .ln-group,
+  .ln-bar > .ln-round,
+  .ln-pop {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+.ln-group {
+  display: flex;
+  gap: 6px;
+}
+
+.ln-round {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #eceef0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ln-round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ln-tools {
+  display: flex;
+  align-items: flex-end;
+  align-self: stretch;
+  gap: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ln-tool {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transform: translateY(22px);
+  transition: transform 0.18s ease-out;
+}
+
+.ln-tool.active {
+  transform: translateY(6px);
+}
+
+.ln-tool svg {
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08));
+}
+
+.ln-colors {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ln-color {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ln-color:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ln-color.active {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink);
+}
+
+.ln-rainbow {
+  background: conic-gradient(#e03131, #f08c00, #fab005, #2f9e44, #1971c2, #9c36b5, #e03131);
+}
+
+/* 굵기·색·더 보기 창: 필기 막대 바로 위 가운데 (막대가 옆으로 밀려도 잘리지 않게 막대 밖에 둠) */
+.ln-pop-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(82px + max(14px, env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  z-index: 61;
+}
+
+.ln-pop {
+  min-width: 220px;
+  padding: 12px 14px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.ln-pop-label {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.ln-pop-label b {
+  float: right;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.ln-range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.ln-pop-color {
+  width: 248px;
+  padding: 4px 12px 12px;
+}
+
+.ln-pop-more {
+  min-width: 0;
+  width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+}
+
+.ln-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.ln-menu-row > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ln-menu-title {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ln-menu-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.ln-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+.ln-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--bad);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ln-menu-item:hover:not(:disabled) {
+  background: var(--bad-bg);
+}
+
+.ln-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 화이트보드 색 고르기 창을 다른 화면에서도 쓰기 위한 색 변수 */
+.wbx-vars {
+  --wbx-primary: #6965db;
+  --wbx-primary-light: #e0dfff;
+  --wbx-ink: #1b1b1f;
+  --wbx-muted: #868e96;
+  --wbx-border: #e9ecef;
+}
+@media (max-width: 560px) {
+  .ln-bar {
+    left: 12px;
+    right: 80px;
+    transform: none;
+    gap: 8px;
+    padding: 0 10px 0 8px;
+    overflow-x: auto;
+    animation: ln-up-m 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.12);
+  }
+
+  .ln-bar.closing {
+    animation: ln-down-m 0.2s ease-in forwards;
+  }
+
+  .ln-group { gap: 4px; }
+  .ln-round { width: 34px; height: 34px; }
+  .ln-tools { gap: 2px; }
+  .ln-tool svg { width: 26px; height: 60px; }
+  .ln-colors { grid-template-columns: repeat(3, 18px); gap: 5px; }
+  .ln-color { width: 18px; height: 18px; }
+}
+.wbx-label {
+  font-size: 12px;
+  color: var(--wbx-muted);
+  margin: 10px 0 6px;
+}
+.wbx-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.wbx-swatch.active {
+  outline: 2px solid var(--wbx-primary);
+  outline-offset: 2px;
+}
+.wbx-swatch-current {
+  width: 28px;
+  height: 28px;
+}
+.wbx-picker-pop {
+  top: 0;
+  left: calc(100% + 8px);
+  width: 224px;
+  padding: 4px 12px 12px;
+}
+.wbx-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 24px);
+  gap: 4px;
+}
+.wbx-picker-row {
+  display: flex;
+  gap: 4px;
+}
+.wbx-picker-empty {
+  font-size: 12px;
+  color: var(--wbx-muted);
+  margin: 0;
+}
+.wbx-hex {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--wbx-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.wbx-hex-preview {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+}
+.wbx-hex-hash {
+  color: var(--wbx-muted);
+}
+.wbx-hex input {
+  border: none;
+  outline: none;
+  padding: 2px 0;
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  background: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+}

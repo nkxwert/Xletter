@@ -1,0 +1,249 @@
+import {createRoot} from 'react-dom/client'
+import LessonNotes from './components/LessonNotes'
+import {PenIcon,HandIcon} from './components/whiteboardIcons'
+import {loadSitePrefs} from './lib/sitePrefs'
+
+const studio=document.querySelector('#studio')
+import settingsHTML from "./settings.html"
+studio.innerHTML=`
+<div id="loading" hidden><div role="status" aria-live="polite"><div class="mail">✉</div><strong>편지를 가져오는 중…</strong><div class="dots"><span></span><span></span><span></span></div></div><button id="cancel">돌아가기</button></div>
+<img id="photoLayer" alt="" hidden><button id="opening" aria-label="개봉 애니메이션 건너뛰기" hidden><span><b></b><em>✦</em></span></button>
+<nav>
+<button id="back" aria-label="뒤로">‹</button>
+<div id="modes">
+<button data-mode="design"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>디자인</button>
+<button data-mode="text"><b>T</b>글쓰기</button>
+<button data-mode="pen"><span id="picon"></span>펜</button>
+<button data-mode="move"><span id="hicon"></span>이동</button></div>
+<strong id="heading"></strong><button id="next"></button></nav>
+<div id="options">${settingsHTML}
+<div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
+<select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
+<div id="notes"></div></div>
+<div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
+<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button></div>
+<div id="warning" role="status"></div>`
+const $=s=>studio.querySelector(s)
+const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
+createRoot($('#picon')).render(<PenIcon/>)
+createRoot($('#hicon')).render(<HandIcon/>)
+const holly=`<g id="holly" transform="translate(42 40)"><path fill="#20523e" d="M0 0Q12-6 15-18Q23-6 36-15Q38-6 59-9Q50 0 54 8Q40 4 32 16Q23 5 0 0"/><path fill="#3d7458" d="M0 0Q5 12 14 17Q6 26 13 37Q0 40-4 59Q-7 40-18 37Q-8 27-17 21Q-4 16 0 0"/><path fill="none" stroke="#d1b477" d="M45-4L0 0L-3 46"/><g fill="#ae2732" stroke="#86222b"><circle cx="-5" cy="-4" r="8"/><circle cx="10" cy="0" r="8"/><circle cx="0" cy="10" r="8"/></g></g>`
+const frame=c=>`<rect x="19" y="19" width="${W-38}" height="${H-38}" rx="2" stroke="${c}" fill="none" stroke-width="2"/><rect x="25" y="25" width="${W-50}" height="${H-50}" stroke="${c}" fill="none"/>`
+const themes=()=>[
+ ['홀리','#fff8e8',frame('#c3a269')+holly+`<use href="#holly" transform="rotate(180 ${W/2} ${H/2})"/>`],
+ ['눈꽃','#edf6ff',frame('#a6c2df')+`<g font-size="54" fill="#75a0c4"><text x="30" y="75">❄</text><text x="${W-85}" y="${H-39}">❄</text></g>`],
+ ['체크','#fff9f3',`<defs><pattern id="gingham" width="36" height="36" patternUnits="userSpaceOnUse"><path fill="#a32c36" opacity=".45" d="M0 0h18v36H0Z"/><path fill="#a32c36" opacity=".45" d="M0 0h36v18H0Z"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#gingham)"/><rect x="24" y="24" width="${W-48}" height="${H-48}" rx="6" fill="#fff9f3"/>`],
+ ['무지','#fffefa','']]
+let W=640,H=880,strokes=[],savedSize
+let theme=0,mode='pen',last='pen',savedTheme=0,z=1,x=0,y=0,fit=1
+function decorate(n){
+ theme=n;sheet.style.backgroundColor=themes()[n][1]
+ $('#art').innerHTML=`<svg viewBox="0 0 ${W} ${H}">`+themes()[n][2]+'</svg>'
+ Array.from($('#design').children).forEach((b,i)=>b.classList.toggle('chosen',i===n))
+}
+themes().forEach(([name,c],i)=>{
+ let b=document.createElement('button');b.innerHTML='<span style="background:'+c+'">'+['✦','❄','▦',''][i]+'</span>'+name
+ b.onclick=()=>decorate(i);$('#design').append(b)
+})
+decorate(0)
+const clamp=(a,b,c)=>Math.max(b,Math.min(a,c))
+function render(){
+ const w=view.clientWidth,h=view.clientHeight
+ fit=Math.min((w-30)/W,(h-24)/H)
+ const a=z*fit
+ x=clamp(x,-W/2*a-w*.27,W/2*a+w*.27);y=clamp(y,-H/2*a-h*.27,H/2*a+h*.27)
+ sheet.style.transform='translate('+x+'px,'+y+'px) scale('+a+')'
+ zoom.children[1].textContent=Math.round(z*100)+'%'
+}
+function reset(){x=y=0;z=1;render()}
+function magnify(f,u=0,v=0,dx=0,dy=0){
+ let k=clamp(z*f,.45,6)/z
+ x=(x-u)*k+u+dx;y=(y-v)*k+v+dy;z*=k;render()
+}
+zoom.children[0].onclick=()=>magnify(.8)
+zoom.children[1].onclick=reset
+zoom.children[2].onclick=()=>magnify(1.25)
+new ResizeObserver(()=>{if(!studio.hidden)render()}).observe(view)
+view.addEventListener('wheel',e=>{
+ e.preventDefault();let r=view.getBoundingClientRect()
+ magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+},{passive:false})
+let points=new Map(),drag=false
+function metric(){
+ let [a,b=a]=points.values(),r=view.getBoundingClientRect()
+ return [(a.clientX+b.clientX)/2-r.left-r.width/2,(a.clientY+b.clientY)/2-r.top-r.height/2,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)]
+}
+document.addEventListener('pointerdown',e=>{
+ if(!view.contains(e.target))return
+ if(e.pointerType==='touch'&&[...points.values()].some(p=>p.pointerType==='pen'))return
+ points.set(e.pointerId,e)
+ drag=points.size>=2||mode==='move'||reading()||!sheet.contains(e.target)||(mode==='pen'&&e.pointerType==='touch'&&loadSitePrefs().notesPenMode)
+ if(points.size>=2){
+  view.dataset.pinching=''
+  for(const id of points.keys())if(view.hasPointerCapture(id)===false)view.setPointerCapture(id)
+ }
+ if(drag)view.setPointerCapture(e.pointerId)
+},true)
+window.addEventListener('pointermove',e=>{
+ if(!points.has(e.pointerId))return
+ let [u,v,d]=metric();points.set(e.pointerId,e)
+ if(!drag)return
+ let [a,b,l]=metric();magnify(d&&l?l/d:1,u,v,a-u,b-v)
+})
+function release(e){points.delete(e.pointerId);if(points.size<2)delete view.dataset.pinching;if(!points.size)drag=false}
+window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
+const reading=()=>mode==='read'||mode==='sample'
+function setMode(m){
+ mode=m;studio.dataset.mode=m
+ $('#modes').hidden=reading();$('#heading').hidden=!reading()
+ $('#heading').textContent=m==='sample'?'도착한 편지':'미리보기'
+ $('#next').textContent=m==='sample'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
+ for(const b of studio.querySelectorAll('[data-mode] button[data-mode]'))b.classList.toggle('chosen',b.dataset.mode===m)
+ input.readOnly=m!=='text'
+ input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
+ notes.render(<LessonNotes onStrokes={list=>strokes=list} editing={mode==='pen'&&!studio.hidden}/>)
+ render()
+}
+for(const b of studio.querySelectorAll('button[data-mode]'))b.onclick=()=>setMode(b.dataset.mode)
+function home(){studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
+window.start=()=>{document.querySelector('#scene').hidden=true;studio.hidden=false;setMode('pen');reset();reveal()}
+let requestId=0
+async function fetchSample(){
+ // Replace this mock with the Apps Script request once the backend is connected.
+ await Promise.all([document.fonts.load('36px pen'),new Promise(done=>setTimeout(done,1250))])
+ return sampleText
+}
+$('#cancel').onclick=()=>{requestId++;studio.querySelector('nav').inert=false;$('#loading').hidden=true;home()}
+window.sample=async()=>{
+ const id=++requestId
+ studio.hidden=false
+ document.querySelector('#scene').hidden=true
+ $('#loading').hidden=false
+ $('#loading strong').textContent='편지를 가져오는 중…'
+ $('#loading .dots').hidden=false
+ studio.querySelector('nav').inert=true
+ try{
+  const text=await fetchSample()
+  if(id!==requestId)return
+  $('#demo').textContent=text
+  savedTheme=theme;savedSize=[W,H];dimensions(640,880)
+  decorate(0);setMode('sample');reset()
+  $('#loading').hidden=true;unseal()
+ }catch{
+  if(id!==requestId)return
+  $('#loading strong').textContent='편지를 불러오지 못했어요.'
+  $('#loading .dots').hidden=true
+ }finally{studio.querySelector('nav').inert=false}
+}
+const sampleText='To. 나의 소중한 친구에게\n\n메리 크리스마스!\n\n올해 첫눈이 오던 날,\n같이 눈사람을 만들던 때가 생각났어.\n네가 둘러 준 빨간 목도리 기억나?\n\n올겨울에도 우리 꼭 만나자.\n따뜻한 연말 보내!\n\n                                 유진이가'
+$('#back').onclick=()=>{
+ if(mode==='read'){setMode(last);reset();return}
+ if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme)}
+ home()
+}
+$('#next').onclick=()=>{
+ if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme);window.start();return}
+ if(reading())setMode(last);else {last=mode;setMode('read');unseal()}
+ reset()
+}
+let previous='',timer
+function fits(){input.scrollTop=0;return input.scrollHeight<=input.clientHeight+1}
+function warn(message='한 장에 들어가는 분량을 넘었어요.'){$('#warning').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('#warning').textContent='',2600)}
+input.oninput=()=>{if(!fits()){input.value=previous;warn()}else previous=input.value}
+input.onscroll=()=>input.scrollTop=0
+for(let el of $('#type').children){
+ const key=['fontFamily','fontSize','color'][Array.from($('#type').children).indexOf(el)]
+ let old=el.value
+ el.onchange=()=>{const before=input.style[key];input.style[key]=el.value+(key==='fontSize'?'px':'');if(!fits()){input.style[key]=before;el.value=old;warn()}else old=el.value}
+}
+const settings=$('#settings')
+for(const tab of settings.querySelectorAll('button[data-tab]')){
+ tab.onclick=()=>{
+  settings.dataset.tab=tab.dataset.tab
+  for(const t of $('#tabs').children)t.classList.toggle('chosen',tab===t)
+  render()
+ }
+}
+const [widthField,heightField]=$('#size').querySelectorAll('input')
+const format=$('#format')
+function syncSize(){
+ widthField.value=W/4;heightField.value=H/4
+ format.value=Array.from(format.options).find(o=>o.value===W/4+','+H/4||o.value===H/4+','+W/4)?.value||''
+}
+function dimensions(w,h){
+ W=w;H=h
+ Object.assign(sheet.style,{width:w+'px',height:h+'px',marginLeft:-w/2+'px',marginTop:-h/2+'px'})
+ decorate(theme)
+}
+function resizePaper(w,h){
+ const oldW=W,oldH=H
+ dimensions(w,h)
+ if(!fits()||strokes.some(s=>s.points.some(([a,b])=>w<oldW&&a+s.size/2>w||h<oldH&&b+s.size/2>h))){
+  dimensions(oldW,oldH)
+  warn('글이나 그림이 잘려요. 더 큰 규격을 골라주세요.')
+ }else {reset();reveal()}
+ syncSize()
+}
+format.onchange=()=>{
+ if(!format.value){widthField.select();widthField.focus();return}
+ resizePaper(...format.value.split(',').map(n=>Number(n)*4))
+}
+$('#size form').onsubmit=e=>{e.preventDefault();resizePaper(widthField.value*4,heightField.value*4)}
+$('#rotate').onclick=()=>resizePaper(H,W)
+const backgrounds=['','radial-gradient(ellipse at 10% 95%, #57b9ac,transparent 66%),linear-gradient(135deg,#111637,#4b4787 75%,#c991ad)','radial-gradient(ellipse at top,#2c6659,#082d29)','radial-gradient(ellipse at top,#a34848,#48111e)']
+const choices=$('#choices'),photo=$('#photo'),file=$('#upload')
+const [scale,left,top]=$('#adjust').querySelectorAll('input')
+let objectUrl=''
+function choose(button,background){
+ studio.classList.toggle('custom',!!background)
+ studio.style.background=background
+ for(const el of choices.children)el.classList.toggle('chosen',button===el)
+ $('#adjust').hidden=button!==photo
+ if(button===photo)adjust()
+}
+function adjust(){
+ const img=$('#photoLayer')
+ img.hidden=!photo.classList.contains('chosen')
+ img.style.objectPosition=img.style.transformOrigin=left.value+'% '+top.value+'%'
+ img.style.transform='scale('+scale.value/100+')'
+}
+backgrounds.forEach((bg,i)=>{
+ const btn=choices.children[i]
+ btn.style.background=bg||'url(night.png) 0 85% / 240%'
+ btn.onclick=()=>{choose(btn,bg);adjust()}
+})
+$('#solid').oninput=e=>{choose(e.target,e.target.value);adjust()}
+photo.onclick=()=>file.click()
+file.onchange=async()=>{
+ const data=file.files[0];if(!data)return
+ file.value=''
+ const url=URL.createObjectURL(data)
+ const test=new Image();test.src=url
+ try{await test.decode()}catch{URL.revokeObjectURL(url);warn('사진을 열 수 없어요. 다른 파일을 선택해 주세요.');return}
+ if(objectUrl)URL.revokeObjectURL(objectUrl)
+ objectUrl=url;$('#photoLayer').src=url
+ scale.value=110;left.value=top.value=50
+ choose(photo,'#101727')
+}
+for(const range of [scale,left,top])range.oninput=adjust
+$('#adjust').hidden=true
+const snowfall=document.querySelector('#snow').cloneNode(true)
+snowfall.id='flurry'
+studio.insertBefore(snowfall,studio.querySelector('nav'))
+$('#motion input').checked=!matchMedia('(prefers-reduced-motion: reduce)').matches
+function snowToggle(){snowfall.hidden=!$('#motion input').checked}
+$('#motion input').onchange=snowToggle;snowToggle()
+function reveal(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ sheet.animate([{opacity:0,translate:'0 42px',rotate:'-3deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:420,easing:'ease-out'})
+}
+function unseal(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const cover=$('#opening')
+ cover.hidden=false
+ clearTimeout(unseal.timeout)
+ unseal.timeout=setTimeout(()=>{cover.hidden=true},1550)
+}
+$('#opening').onclick=()=>$('#opening').hidden=true
+
+if(location.hash==='#write')window.start();else if(location.hash==='#sample')window.sample()

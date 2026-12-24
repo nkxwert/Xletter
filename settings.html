@@ -1,0 +1,16 @@
+<div id="settings" data-tab="design">
+<div id="tabs"><button data-tab="design" class="chosen">편지지</button><button data-tab="size">규격</button><button data-tab="bg">배경</button></div>
+<div id="design"></div>
+<div id="size">
+<div class="row"><select id="format" aria-label="종이 규격">
+<option value="160,220">기본 편지지</option><option value="148,210">A5</option><option value="210,297">A4</option><option value="100,148">엽서</option><option value="150,150">정사각형</option><option value="">직접 입력</option></select>
+<button id="rotate" aria-label="가로 세로 바꾸기">↻ 방향 전환</button></div>
+<form class="row"><input type="number" aria-label="가로" min="80" max="400" required value="160"> × <input type="number" aria-label="세로" min="80" max="400" required value="220"> mm <button>적용</button></form>
+</div>
+<div id="bg">
+<div class="row" id="choices">
+<button aria-label="겨울 마을" class="chosen"></button><button aria-label="오로라"></button><button aria-label="포레스트"></button><button aria-label="와인"></button>
+<input id="solid" aria-label="배경색" type="color" value="#e4cba3"><button id="photo">＋ 사진</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" id="upload"></div>
+<div id="adjust"><label>크기<input type="range" min="100" max="300" value="100"></label><label>가로<input type="range" value="50"></label><label>세로<input type="range" value="50"></label></div>
+<label id="motion"><input type="checkbox" checked> 눈 내리기</label>
+</div></div>
