@@ -1,6 +1,7 @@
 const {api}=require('./mock.cjs')
 const fs=require('node:fs')
 require('node:http').createServer(async(req,res)=>{
+ for(const {key,value} of require('../vercel.json').headers[0].headers)res.setHeader(key,value)
  const u=new URL(req.url,'http://localhost')
  if(u.pathname==='/api/letters'){
   let body=''

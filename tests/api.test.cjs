@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),test=require('node:test')
 const {api,rows,assets}=require('./mock.cjs')
 async function run(body,id){
  const out={setHeader(){},status(n){this.code=n;return this},json(result){this.result=result}}
- await api({headers:{'content-type':'application/json'},method:body?'POST':'GET',query:{id},body},out)
+ await api({headers:{'x-letter-id':id,'content-type':'application/json'},method:body?'POST':'GET',query:{id},body},out)
  return out
 }
 const meta={text:'=1+1 메리 크리스마스',w:640,h:880,theme:0,font:'gowun',size:28,ink:'#38261e',bg:1,snow:true,adjust:[100,50,50],strokes:[],image:''}

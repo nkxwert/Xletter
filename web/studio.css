@@ -169,3 +169,10 @@
  #studio .ln-pop-dock{left:10px;transform:none;max-height:calc(100dvh - 150px);overflow:auto}
  #studio:not(:is([data-mode=received],[data-mode=read],[data-mode=sample])) #zoom{left:calc(var(--side-tools)/2)}
 }
+#studio #draft{font-size:13px;width:72px;border-left:1px solid #fff4;color:#ffe5ac}
+#draftDialog{width:min(92vw,380px)}
+#draftDialog .close{font-size:24px}
+#draftInfo{margin:16px 0 10px;font-size:14px}
+#draftDialog small{color:#65554c;line-height:1.65}
+#discardDraft{display:flex;margin:22px auto 4px;color:#92262d}
+@media(max-width:610px){#zoom button{width:34px}#zoom button:nth-child(2){width:48px}#studio #draft{width:62px;font-size:12px}}

@@ -1,8 +1,22 @@
+import {draft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
 import LessonNotes from './components/LessonNotes'
 import {PenIcon,HandIcon} from './components/whiteboardIcons'
 import {loadSitePrefs} from './lib/sitePrefs'
+
+const guide=document.querySelector('#guide')
+const snow=document.querySelector('#snow')
+document.querySelector('#logo').onclick=()=>location.reload()
+document.querySelector('#help').onclick=()=>guide.showModal()
+document.querySelector('#flakes').onclick=function(){snow.hidden=this.classList.toggle('off')}
+document.querySelector('#seal').onclick=document.querySelector('#example').onclick=()=>window.sample()
+document.querySelector('#hero .red').onclick=()=>window.start()
+guide.querySelector('.close').onclick=()=>guide.close()
+guide.querySelector('.red').onclick=()=>{guide.close();window.start()}
+
+
+for(let j=0;j<66;j++){let dot=document.createElement('i'),s=Math.random()*3+1;dot.style.cssText='width:'+s+'px;height:'+s+'px;left:'+Math.random()*100+'%;opacity:'+Math.random()*.75+';animation-duration:'+(9+Math.random()*16)+'s;animation-delay:-'+Math.random()*25+'s';snow.append(dot)}
 
 const studio=document.querySelector('#studio')
 import settingsHTML from "./settings.html"
@@ -22,7 +36,10 @@ studio.innerHTML=`
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
-<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></div>
+<div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button></div>
+<dialog id="draftDialog"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
+<small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
+<button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
 <dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
@@ -121,7 +138,8 @@ function setMode(m){
  for(const b of studio.querySelectorAll('[data-mode] button[data-mode]'))b.classList.toggle('chosen',b.dataset.mode===m)
  input.readOnly=m!=='text'
  input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
- notes.render(<LessonNotes initial={received?.strokes||[]} onStrokes={list=>strokes=list} editing={mode==='pen'&&!studio.hidden}/>)
+ draftButton.hidden=reading()
+ notes.render(<LessonNotes key={editorKey} initial={received?.strokes||initialStrokes} onStrokes={updateStrokes} editing={mode==='pen'&&!studio.hidden}/>)
  render()
 }
 for(const b of studio.querySelectorAll('button[data-mode]'))b.onclick=()=>setMode(b.dataset.mode)
@@ -130,11 +148,12 @@ function route(hash){
 }
 // A different letter in this tab must get a fresh editor and stroke history.
 window.addEventListener('hashchange',()=>{
+ flushDraft()
  studio.hidden=true
  location.reload()
 })
-function home(){route('');studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
-window.start=()=>{route('#write');document.querySelector('#scene').hidden=true;studio.hidden=false;setMode('pen');reset();reveal()}
+function home(){flushDraft();route('');studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
+window.start=()=>openEditor()
 let requestId=0
 async function fetchSample(){
  // Replace this mock with the Apps Script request once the backend is connected.
@@ -186,6 +205,7 @@ input.onscroll=()=>input.scrollTop=0
 for(let el of $('#type').children){
  const key=['fontFamily','fontSize','color'][Array.from($('#type').children).indexOf(el)]
  let old=el.value
+ el.addEventListener('restored',()=>{old=el.value})
  el.onchange=()=>{const before=input.style[key];input.style[key]=el.value+(key==='fontSize'?'px':'');if(!fits()){input.style[key]=before;el.value=old;warn()}else old=el.value}
 }
 const settings=$('#settings')
@@ -213,7 +233,7 @@ function resizePaper(w,h){
  if(!fits()||strokes.some(s=>s.points.some(([a,b])=>w<oldW&&a+s.size/2>w||h<oldH&&b+s.size/2>h))){
   dimensions(oldW,oldH)
   warn('글이나 그림이 잘려요. 더 큰 규격을 골라주세요.')
- }else {reset();reveal()}
+ }else {reset();reveal();changed()}
  syncSize()
 }
 format.onchange=()=>{
@@ -255,7 +275,7 @@ file.onchange=async()=>{
  if(objectUrl)URL.revokeObjectURL(objectUrl)
  objectUrl=url;$('#photoLayer').src=url
  scale.value=110;left.value=top.value=50
- choose(photo,'#101727')
+ choose(photo,'#101727');changed()
 }
 for(const range of [scale,left,top])range.oninput=adjust
 $('#adjust').hidden=true
@@ -280,25 +300,28 @@ $('#opening').onclick=()=>$('#opening').hidden=true
 
 const sharing=$('#sharing'),link=$('#link'),copy=$('#copy'),status=$('#status')
 sharing.querySelector('.close').onclick=()=>sharing.close()
+let photoCache,photoSrc
 function snapshot(){
  const [font,size,ink]=$('#type').children
  const selected=Array.from(choices.children).findIndex(el=>el.classList.contains('chosen'))
  const bg=selected===5?'photo':selected===4?$('#solid').value:Math.max(0,selected)
  let image=''
- if(bg==='photo'){
+ if(bg==='photo'&&photoSrc===$('#photoLayer').src)image=photoCache
+ else if(bg==='photo'){
   const img=$('#photoLayer'),canvas=document.createElement('canvas')
   const factor=Math.min(1,1440/Math.max(img.naturalWidth,img.naturalHeight))
   canvas.width=Math.max(1,Math.round(img.naturalWidth*factor))
   canvas.height=Math.max(1,Math.round(img.naturalHeight*factor))
   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
   image=canvas.toDataURL('image/jpeg',.76)
+  photoCache=image;photoSrc=img.src
  }
  return {text:input.value,w:W,h:H,theme,font:font.value,size:Number(size.value),ink:ink.value,
   bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
 }
 async function requestLetter(id,body,captcha){
- const response=await fetch('/api/letters'+(id?'?id='+encodeURIComponent(id):''),{
-  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(captcha?{'x-turnstile-token':captcha}:{})},body,
+ const response=await fetch('/api/letters',{
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
   signal:AbortSignal.timeout(30000),cache:'no-store'
  })
  const result=await response.json()
@@ -355,6 +378,134 @@ copy.onclick=async()=>{
  try{await navigator.clipboard.writeText(link.value);status.textContent='링크를 복사했어요.'}
  catch{status.textContent='선택한 링크를 복사해 주세요.'}
 }
+const draftButton=$('#draft'),draftDialog=$('#draftDialog')
+let opened=false,starting=false,restoring=false,dirty=false,draftTimer,changes=0,editorKey=0
+let initialStrokes=[],draftRecord
+function activeEditor(){
+ return opened&&!restoring&&!received&&!studio.hidden&&mode!=='sample'
+}
+function draftError(error){
+ draftButton.textContent='저장 실패'
+ warn(error?.message==='conflict'?'다른 탭에서 편지가 변경돼 임시저장을 중단했어요.':'기기에 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요.')
+}
+function changed(){
+ if(!activeEditor())return
+ changes++;dirty=true
+ draftButton.textContent='저장 중…'
+ clearTimeout(draftTimer)
+ draftTimer=setTimeout(flushDraft,450)
+}
+async function flushDraft(){
+ if(!dirty||!activeEditor())return
+ clearTimeout(draftTimer)
+ const version=changes
+ dirty=false
+ try{
+  draftRecord=await draft(snapshot())
+  if(changes===version)draftButton.textContent='저장됨'
+ }catch(e){
+  if(changes===version){dirty=true;draftError(e)}
+ }
+}
+function updateStrokes(list){
+ if(strokes===list)return
+ strokes=list
+ if(list!==initialStrokes)changed()
+}
+function showDraftDialog(restore){
+ $('#draftTitle').textContent=restore?'쓰던 편지가 있어요':'이 기기의 임시저장'
+ $('#draftInfo').textContent=draftRecord?'마지막 저장 · '+new Date(draftRecord.saved).toLocaleString('ko-KR'):'아직 저장한 편지가 없어요.'
+ $('#continueDraft').textContent=restore?'이어서 쓰기':'지금 저장'
+ $('#discardDraft').hidden=!draftRecord&&!dirty
+ draftDialog.showModal()
+}
+function enterEditor(){
+ opened=true;starting=false;restoring=false
+ setMode('pen');reset();reveal()
+}
+async function openEditor(){
+ if(starting)return
+ route('#write')
+ document.querySelector('#scene').hidden=true
+ studio.hidden=false
+ if(opened){enterEditor();return}
+ starting=true
+ studio.querySelector('nav').inert=true
+ try{
+  draftRecord=await draft()
+  if(draftRecord){showDraftDialog(true);return}
+ }catch(e){draftError(e)}
+ finally{studio.querySelector('nav').inert=false}
+ enterEditor()
+}
+draftButton.onclick=async()=>{await flushDraft();showDraftDialog(false)}
+draftDialog.oncancel=e=>{if(starting)e.preventDefault()}
+$('#closeDraft').onclick=()=>{
+ draftDialog.close()
+ if(starting){starting=false;home()}
+}
+$('#continueDraft').onclick=async()=>{
+ if(!starting){draftDialog.close();changed();await flushDraft();return}
+ if(restoring)return
+ const data=draftRecord.data
+ restoring=true
+ try{
+  await applyLetter(data)
+  if(!starting)return
+  previous=input.value
+  syncSize()
+  initialStrokes=strokes=data.strokes
+  editorKey++
+  draftButton.textContent='저장됨'
+  draftDialog.close()
+  enterEditor()
+ }catch{
+  $('#draftInfo').textContent='임시 편지를 열 수 없어요. 다시 시도해 주세요.'
+ }finally{restoring=false}
+}
+$('#discardDraft').onclick=async()=>{
+ if(!confirm('이 기기의 임시 편지를 지우고 새로 쓸까요? 이미 공유한 링크는 유지됩니다.'))return
+ clearTimeout(draftTimer);dirty=false
+ try{await draft(null);route('#write');location.reload()}
+ catch(e){draftDialog.close();draftError(e);if(starting){starting=false;home()}}
+}
+studio.addEventListener('input',e=>{
+ if(e.target===input||e.target.closest('#type,#bg'))changed()
+})
+studio.addEventListener('change',e=>{if(e.target.closest('#type'))changed()})
+studio.addEventListener('click',e=>{
+ if(e.target.closest('#design button,#choices button:not(#photo)'))changed()
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDraft()})
+window.addEventListener('pagehide',flushDraft)
+
+async function applyLetter(data){
+  if(![data.w,data.h].every(n=>Number.isInteger(n)&&n>=320&&n<=1600)||
+     !Number.isInteger(data.theme)||!themes()[data.theme]||
+     !['gowun','pen','sans-serif'].includes(data.font)||!Array.isArray(data.strokes)||
+     (data.bg==='photo'&&!data.image?.startsWith('data:image/jpeg;base64,')))throw Error('INVALID')
+  dimensions(data.w,data.h);decorate(data.theme)
+  input.value=data.text
+  if(restoring){
+   Array.from($('#type').children).forEach((el,i)=>{
+    el.value=[data.font,data.size,data.ink][i]
+    el.dispatchEvent(new Event('restored'))
+   })
+   if(typeof data.bg==='string'&&data.bg!=='photo')$('#solid').value=data.bg
+  }
+  Object.assign(input.style,{fontFamily:data.font,fontSize:data.size+'px',color:data.ink})
+  if(data.bg==='photo'){
+   $('#photoLayer').src=data.image
+   await $('#photoLayer').decode()
+   photoSrc=photoCache=data.image
+   ;[scale,left,top].forEach((el,i)=>el.value=data.adjust[i])
+   choose(photo,'#101727')
+  }else if(typeof data.bg==='string'&&/^#[a-f0-9]{6}$/i.test(data.bg))choose($('#solid'),data.bg)
+  else choices.children[data.bg].click()
+  $('#motion input').checked=data.snow&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  snowToggle()
+  await document.fonts.load(data.size+'px '+data.font)
+}
 async function receive(id){
  const current=++requestId
  studio.hidden=false;$('#loading').hidden=false
@@ -365,19 +516,7 @@ async function receive(id){
   const data=await requestLetter(id)
   if(current!==requestId)return
   received=data
-  dimensions(data.w,data.h);decorate(data.theme)
-  input.value=data.text
-  Object.assign(input.style,{fontFamily:data.font,fontSize:data.size+'px',color:data.ink})
-  if(data.bg==='photo'){
-   $('#photoLayer').src=data.image
-   await $('#photoLayer').decode()
-   ;[scale,left,top].forEach((el,i)=>el.value=data.adjust[i])
-   choose(photo,'#101727')
-  }else if(typeof data.bg==='string')choose($('#solid'),data.bg)
-  else choices.children[data.bg].click()
-  $('#motion input').checked=data.snow&&!matchMedia('(prefers-reduced-motion: reduce)').matches
-  snowToggle()
-  await document.fonts.load(data.size+'px '+data.font)
+  await applyLetter(data)
   setMode('received');reset();$('#loading').hidden=true;unseal()
  }catch(e){
   $('#loading .dots').hidden=true

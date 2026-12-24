@@ -25,6 +25,7 @@ function limited(req){
  const now=Date.now()
  for(const [key,b] of buckets)if(b.until<now)buckets.delete(key)
  const key=req.method+addr
+ if(!buckets.has(key)&&buckets.size>=10000)return true
  if(!buckets.has(key))buckets.set(key,{count:0,until:now+60000})
  return ++buckets.get(key).count>(req.method==='POST'?10:90)
 }
@@ -39,7 +40,7 @@ function handler(db=store()){
   }
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
-  const token=write?randomBytes(24).toString('base64url'):req.query.id
+  const token=write?randomBytes(24).toString('base64url'):req.headers['x-letter-id']
   if(typeof token!=='string'||!/^[-_A-Za-z0-9]{32}$/.test(token))return fail(400,'INVALID')
   if(write){
    if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'TYPE')

@@ -1,7 +1,7 @@
 function config(){
  const siteKey=process.env.TURNSTILE_SITE_KEY?.trim()
  const secret=process.env.TURNSTILE_SECRET_KEY?.trim()
- if(!siteKey&&!secret)return {enabled:false}
+ if(!siteKey&&!secret&&process.env.VERCEL_ENV!=='production')return {enabled:false}
  if(!siteKey||!secret)return {error:'CAPTCHA_SETUP'}
  return {enabled:true,siteKey}
 }

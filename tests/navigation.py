@@ -32,14 +32,16 @@ with sync_playwright() as p:
     t.tap('#cancel')
     t.wait_for_selector('#hero')
     t.tap('#hero .red')
+    t.tap('#continueDraft')
     t.tap('button[data-mode=design]')
     t.tap('button[data-tab=bg]')
     t.set_input_files('#upload','web/night.png')
     t.wait_for_selector('#adjust')
     for width,height in [(568,320),(640,320),(812,375),(932,430)]:
         t.set_viewport_size({'width':width,'height':height})
-        t.wait_for_function('''()=>document.querySelector('#sheet').getBoundingClientRect().left>
-             document.querySelector('#settings').getBoundingClientRect().right''')
+        t.wait_for_timeout(150)
+        settings=t.locator('#settings').bounding_box()
+        assert t.locator('#sheet').bounding_box()['x']>settings['x']+settings['width']
         t.tap('button[data-mode=pen]')
         paper=t.locator('#sheet').bounding_box()
         t.tap('button[data-mode=design]')

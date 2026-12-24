@@ -4,7 +4,7 @@ const {api,rows}=require('./mock.cjs')
 const letter={text:'겨울',w:640,h:880,theme:0,font:'gowun',size:28,ink:'#38261e',bg:1,snow:true,adjust:[100,50,50],strokes:[],image:''}
 async function call(token,query){
  const out={setHeader(){},status(n){this.code=n;return this},json(r){this.data=r}}
- await api({method:query?'GET':'POST',query,body:letter,headers:{'content-type':'application/json','x-turnstile-token':token}},out)
+ await api({method:query?'GET':'POST',query,body:letter,headers:{'x-letter-id':query?.id,'content-type':'application/json','x-turnstile-token':token}},out)
  return out
 }
 test('Turnstile protects writes, never shares secrets and leaves reads available',async t=>{
@@ -35,4 +35,10 @@ test('Turnstile protects writes, never shares secrets and leaves reads available
  assert.equal((await call('widget')).code,502)
  assert.equal((await call(null,{id:saved.data.id})).code,200)
  assert.equal(rows.length,1)
+})
+test('missing production configuration blocks creation',async()=>{
+ process.env.VERCEL_ENV='production'
+ delete process.env.TURNSTILE_SITE_KEY
+ delete process.env.TURNSTILE_SECRET_KEY
+ assert.equal((await call()).code,503)
 })

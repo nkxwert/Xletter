@@ -45,4 +45,4 @@ Xletter 프로젝트 → Settings → Environment Variables에서 Production에 
 3. 재배포한 뒤 `/api/letters?config=turnstile`에서 enabled가 true인지 확인합니다. 사이트 키는 공개되며 비밀 키는 서버에서만 사용합니다.
 4. 보내기로 새 링크를 만들 때만 인증합니다. 서버는 Siteverify의 성공 여부, 호스트 이름, create_letter 동작을 확인합니다. 인증을 취소하거나 실패하면 저장하지 않습니다.
 
-키가 모두 없으면 기존 공유 기능은 인증 없이 동작합니다. 한 개만 설정하면 새 편지 저장이 차단됩니다. 두 경우 모두 기존 링크는 읽을 수 있습니다.
+Vercel Production에서는 두 키가 모두 있어야 새 편지를 저장합니다. 로컬 개발 환경에서는 두 키가 모두 없으면 인증을 생략합니다. 기존 링크 열람에는 인증이 필요 없습니다.
