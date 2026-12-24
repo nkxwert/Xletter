@@ -31,18 +31,22 @@ studio.innerHTML=`
 <button data-mode="text"><b>T</b>글쓰기</button>
 <button data-mode="pen"><span id="picon"></span>펜</button>
 <button data-mode="move"><span id="hicon"></span>이동</button></div>
-<strong id="heading"></strong><div id="actions"><button hidden id="report">신고·문의</button><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share" aria-describedby="sendNotice">보내기</button></div></nav>
+<strong id="heading"></strong><div id="actions"><button hidden id="report">신고·문의</button><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
 <div id="options">${settingsHTML}
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button></div>
-<div id="sendNotice">만 14세 이상 · 보내면 <button id="terms">이용약관</button>에 동의합니다.<br>편지·사진은 90일간 링크로 공유돼요. <button id="privacy">개인정보 안내</button></div>
 <dialog id="draftDialog" aria-labelledby="draftTitle"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
 <small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
 <button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
-<dialog id="sharing" aria-label="편지 공유"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
+<dialog id="sharing" aria-label="편지 공유"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div>
+<div id="packing" hidden aria-hidden="true">
+ <div class="parcel"><span class="note">♥</span><span class="pocket"></span><span class="flap"></span><span class="wax">❄</span></div>
+</div>
+<div id="sendNotice" hidden>만 14세 이상 이용 가능 · 보내면 <button id="terms">이용약관</button>에 동의합니다.<br>편지와 사진은 90일간 링크로 공유돼요. <button id="privacy">개인정보 안내</button></div>
+<button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -138,7 +142,7 @@ function setMode(m){
  $('#viewport').tabIndex=0
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
  $('#report').hidden=m!=='received'
- $('#sendNotice').hidden=$('#share').hidden=m==='sample'||m==='received'
+ $('#share').hidden=m==='sample'||m==='received'
  $('#heading').textContent=m==='sample'||m==='received'?'도착한 편지':'미리보기'
  $('#next span').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
  for(const b of studio.querySelectorAll('button[data-mode]')){b.classList.toggle('chosen',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))}
@@ -353,6 +357,7 @@ $('#copyOwner').onclick=async e=>{
  field.select()
  try{await navigator.clipboard.writeText(field.value);e.target.textContent='복사 완료'}catch{field.focus()}
 }
+const packing=$('#packing'),sendNotice=$('#sendNotice')
 let lastSaved,pending=false
 $('#share').onclick=async()=>{
  if(pending)return
@@ -364,18 +369,23 @@ $('#share').onclick=async()=>{
  }
  $('#retry').hidden=true
  $('#nativeShare').hidden=copy.hidden=link.hidden=true
- status.textContent='편지를 저장하는 중…'
+ sendNotice.hidden=false
  pending=true
  try{
   const body=JSON.stringify(snapshot())
   if(lastSaved?.body!==body){
    const token=await challenge(sharing,$('#captcha'),status)
    if(!sharing.open)return
-   status.textContent='편지를 저장하는 중…'
-   const {id,manage}=await requestLetter(null,body,token)
+   status.textContent='편지를 포장하는 중...'
+   packing.hidden=false
+   const seal=packing.querySelector('.wax').getAnimations()[0]
+   const [{id,manage}]=await Promise.all([
+    requestLetter(null,body,token),seal?.finished.catch(()=>{})
+   ])
    if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error()
    lastSaved={body,id,manage}
   }
+  sendNotice.hidden=true
   link.value=location.origin+'/#l/'+lastSaved.id
   if(lastSaved.manage){
    owner.hidden=false
@@ -388,7 +398,7 @@ $('#share').onclick=async()=>{
   if(e.message==='CLOSED')return
   $('#retry').hidden=false
   status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
- finally{pending=false}
+ finally{packing.hidden=true;pending=false}
 }
 $('#retry').onclick=()=>$('#share').onclick()
 $('#nativeShare').onclick=async()=>{

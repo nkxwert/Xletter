@@ -15,9 +15,16 @@ with sync_playwright() as p:
  t.route('**/api/letters',save)
  t.goto('http://127.0.0.1:3189/#write')
  t.click('button[data-mode=text]');t.fill('textarea','test');t.click('#next');t.click('#share')
- t.wait_for_selector('#captcha');t.click('#sharing .close');assert not posts
+ t.wait_for_selector('#captcha')
+ assert t.inner_text('#status')=='보안 인증 중...'
+ assert t.locator('#sendNotice').bounding_box()['y']>t.locator('#captcha').bounding_box()['y']
+ for btn in ['#terms','#privacy']:
+  t.click(btn);t.click('.postOffice .close')
+ t.click('#sharing .close');assert not posts
  t.click('#share');t.wait_for_selector('#captcha');t.evaluate("options['error-callback']()")
  t.wait_for_selector('#retry');assert not posts
+ t.emulate_media(reduced_motion='no-preference')
  t.click('#retry');t.wait_for_selector('#captcha');t.evaluate("options.callback('test-response')")
- t.wait_for_selector('#link');assert posts==['test-response']
+ t.wait_for_selector('#packing');assert t.is_hidden('#link')
+ t.wait_for_selector('#link');assert t.is_hidden('#packing') and t.is_hidden('#sendNotice');assert posts==['test-response']
  print('widget cancel, error, retry, save passed')
