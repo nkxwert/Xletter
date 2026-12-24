@@ -55,7 +55,7 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   }
   const env=process.env
   if(!env.APPS_SCRIPT_URL||!env.APPS_SCRIPT_SECRET)return fail(503,'SETUP')
-  if(write&&!action&&(req.body.image||req.body.strokes.length)&&!(env.FIREBASE_PROJECT_ID&&env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY))return fail(503,'FIREBASE')
+  if(write&&!action&&(req.body.image||req.body.strokes.length)&&!env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()&&!(env.FIREBASE_PROJECT_ID&&env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY))return fail(503,'FIREBASE')
   if(write&&(!action||protectedActions.includes(action))){
    const settings=turnstile.config()
    if(settings.error)return fail(503,settings.error)

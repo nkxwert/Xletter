@@ -16,7 +16,7 @@
 1. [Firebase 콘솔](https://console.firebase.google.com/)에서 Xletter 전용 프로젝트를 선택하거나 만듭니다.
 2. Firestore Database에서 기본 데이터베이스를 프로덕션 모드로 생성합니다. 클라이언트는 데이터베이스에 직접 연결하지 않으므로 공개 읽기와 쓰기 권한은 필요 없습니다.
 3. Google Cloud IAM에서 전용 서비스 계정을 만들고 Cloud Datastore User 역할을 부여합니다. 서비스 계정의 JSON 키를 생성해 안전하게 보관합니다. 이 파일을 프로젝트에 복사하지 마세요.
-4. JSON의 project_id, client_email, private_key를 아래 변수에 각각 넣습니다. private_key의 BEGIN과 END 줄을 포함하고 바깥쪽 따옴표는 제외합니다. 줄바꿈과 문자 그대로의 `\n`을 모두 지원합니다.
+4. Vercel Production의 Sensitive 변수 `FIREBASE_SERVICE_ACCOUNT_JSON` 하나에 서비스 계정 JSON 전체를 넣을 수 있습니다. 이 값이 있으면 아래 세 변수보다 우선합니다. 기존 설정이 작동하면 변경할 필요가 없습니다. 세 변수로 설정할 경우 JSON의 project_id, client_email, private_key를 아래 변수에 각각 넣습니다. private_key의 BEGIN과 END 줄을 포함하고 바깥쪽 따옴표는 제외합니다. 줄바꿈과 문자 그대로의 `\n`을 모두 지원합니다.
 
 ## 3. Vercel
 

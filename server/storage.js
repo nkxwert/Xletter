@@ -1,17 +1,22 @@
 const {gzipSync,gunzipSync}=require('node:zlib')
 const {createHash}=require('node:crypto')
 const digest=data=>createHash('sha256').update(data).digest('hex')
+const {firebaseConfig}=require('./firebaseConfig')
+class StorageError extends Error {}
 function assets(){
  const {getApps,initializeApp,cert}=require('firebase-admin/app')
- const {getFirestore}=require('firebase-admin/firestore')
- const env=process.env
- const app=getApps()[0]||initializeApp({credential:cert({
-  projectId:env.FIREBASE_PROJECT_ID,clientEmail:env.FIREBASE_CLIENT_EMAIL,
-  privateKey:env.FIREBASE_PRIVATE_KEY.replace(/\\n/g,'\n')
- })})
- return getFirestore(app).collection('xletterAssets')
+ const {initializeFirestore}=require('firebase-admin/firestore')
+ try{
+  const app=getApps().find(a=>a.name==='xletter-assets')||
+   initializeApp({credential:cert(firebaseConfig(process.env))},'xletter-assets')
+  return initializeFirestore(app,{preferRest:true}).collection('xletterAssets')
+ }catch{throw new StorageError('ASSETS_CONFIG')}
 }
-class StorageError extends Error {}
+function assetError(error){
+ if(error instanceof StorageError)return error
+ const code={4:'TIMEOUT',5:'ASSETS_DB',7:'ASSETS_ACCESS',8:'ASSETS_LIMIT',14:'ASSETS_NETWORK',16:'ASSETS_AUTH'}[error?.code]
+ return new StorageError(code||'ASSETS')
+}
 // Apps Script returns the JSON via a temporary, read-only ContentService URL.
 // Never forward the POST body (including the shared secret) to a redirect.
 async function sheet(action,id,record,timeout=20000){
@@ -67,7 +72,7 @@ function store(sheetRequest=sheet,collection=assets){
     const bytes=gzipSync(JSON.stringify({strokes,image}))
     if(bytes.length>950000)throw new RangeError('assets')
     try{await collection().doc(id).create({bytes,createdAt:new Date()})}
-    catch{throw new StorageError('ASSETS')}
+    catch(error){throw assetError(error)}
     record.checksum=digest(bytes)
    }
    const deadline=Date.now()+38500
