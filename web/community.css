@@ -33,3 +33,9 @@ body dialog.postOffice{width:min(94%,490px)}
 body .postOffice .prefBtn{background:#16453e;color:white;border-radius:18px;padding:8px 16px;font-size:13px;min-width:90px;text-decoration:none}
 @media(max-width:550px){#scene #hero{top:31%}#scene #legal{gap:2px 10px}}
 .postOffice div:has(>label+label){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
+.postOffice .ticketProgress{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 0;font-size:17px;font-weight:700}
+.postOffice .ticketProgress::before{content:"";width:30px;height:30px;border:3px solid #e7dac5;border-top-color:#a12b32;border-radius:50%;animation:ticketSpin .85s linear infinite}
+@keyframes ticketSpin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.postOffice .ticketProgress::before{display:none}}
+.postOffice a.discordInvite{display:block;background:#4854cc;color:white;text-decoration:none;text-align:center;font-size:16px;font-weight:700;border-radius:12px;padding:13px;margin:16px 0 8px}
+.postOffice form summary{cursor:pointer;color:#174537;font-weight:700;padding:12px 0;border-top:1px solid #ded6c6;margin-top:16px}

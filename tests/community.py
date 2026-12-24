@@ -22,9 +22,27 @@ with sync_playwright() as p:
     field=t.get_by_label('관련 편지 링크')
     assert field.is_hidden()
     t.get_by_label('분류').select_option('removal')
+    assert t.locator('.discordInvite').is_hidden()
     field.fill('example')
     t.get_by_label('분류').select_option('help')
     assert field.is_hidden() and field.input_value()==''
+    invite=t.locator('.discordInvite')
+    assert invite.is_visible() and invite.get_attribute('href')=='https://discord.gg/vKwygA7H8f'
+    assert 'noreferrer' in invite.get_attribute('rel')
+    t.tap('.postOffice summary')
+    t.fill('.postOffice textarea','문의 테스트')
+    for el in t.locator('.postOffice input[type=checkbox]').all():el.check()
+    pending=[]
+    t.route('**/api/letters?action=contact',lambda route:pending.append(route))
+    t.tap('.postOffice form button.red')
+    t.get_by_text('문의 접수 중…',exact=True).wait_for()
+    assert t.is_hidden('.postOffice form') and len(pending)==1
+    pending.pop().fulfill(status=503,json={'error':'SETUP'})
+    t.get_by_text('다시 접수하기',exact=True).wait_for()
+    assert t.input_value('.postOffice textarea')=='문의 테스트'
+    t.unroute('**/api/letters?action=contact')
+    t.tap('.postOffice form button.red')
+    t.get_by_label('문의 확인 링크').wait_for()
     t.tap('.postOffice .close')
     t.tap('#hero .red')
     t.tap('button[data-mode=text]');t.fill('textarea','겨울')
