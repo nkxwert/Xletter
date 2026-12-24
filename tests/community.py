@@ -1,3 +1,4 @@
+import json
 from playwright.sync_api import sync_playwright
 from consent import approve
 with sync_playwright() as p:
@@ -8,13 +9,16 @@ with sync_playwright() as p:
     root='http://127.0.0.1:3189/'
     t.goto(root)
     t.screenshot(path='/workspace/scratch/newhome.jpg')
-    t.tap('#mailbox')
-    t.get_by_text('익명 편지 쓰기',exact=True).tap()
-    t.fill('textarea[aria-label="랜덤 편지 내용"]','오늘도 정말 수고 많았어. 올해의 마지막 날까지 좋은 일만 가득하고 늘 건강하길 바라!')
-    for el in t.locator('.postOffice input[type=checkbox]').all():el.check()
-    t.tap('.postOffice form button.red')
-    t.get_by_text('운영자 검토 중').wait_for()
-    t.tap('.postOffice .close')
+    if json.load(open('features.json'))['randomMailbox']:
+        t.tap('#mailbox')
+        t.get_by_text('익명 편지 쓰기',exact=True).tap()
+        t.fill('textarea[aria-label="랜덤 편지 내용"]','오늘도 정말 수고 많았어. 올해의 마지막 날까지 좋은 일만 가득하고 늘 건강하길 바라!')
+        for el in t.locator('.postOffice input[type=checkbox]').all():el.check()
+        t.tap('.postOffice form button.red')
+        t.get_by_text('운영자 검토 중').wait_for()
+        t.tap('.postOffice .close')
+    else:
+        assert t.locator('#mailbox').count()==0
     t.tap('#hero .red')
     t.tap('button[data-mode=text]');t.fill('textarea','겨울')
     t.tap('#share');t.tap('#accept button.red');assert t.is_hidden('#link')

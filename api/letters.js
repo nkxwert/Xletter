@@ -30,7 +30,7 @@ function limited(req){
  if(!buckets.has(key))buckets.set(key,{count:0,until:now+60000})
  return ++buckets.get(key).count>(req.method==='POST'?10:90)
 }
-function handler(db=store()){
+function handler(db=store(),{randomMailbox}=require('../features.json')){
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store')
   const fail=(status,error)=>res.status(status).json({error})
@@ -41,6 +41,7 @@ function handler(db=store()){
   }
   const action=req.query?.action
   if(action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
+  if(action&&!randomMailbox&&!['contact','ticket','delete'].includes(action))return fail(404,'DISABLED')
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
   const token=write?randomBytes(24).toString('base64url'):req.headers['x-letter-id']

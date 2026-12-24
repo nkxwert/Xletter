@@ -2,9 +2,20 @@ const test=require('node:test'),assert=require('node:assert/strict')
 const {db,api,random,reports,rows,assets}=require('./mock.cjs')
 const {hash,token}=require('../server/community')
 const one=token(),two=token()
-async function run(action,secret,body={},consent=true){
+const handler=require('../api/letters').handler
+const enabled=handler(db,{randomMailbox:true})
+const disabled=handler(db,{randomMailbox:false})
+test('paused mailbox denies all exchange operations before storage',async()=>{
+ for(const op of ['inbox','submit','flag','react','withdraw']){
+  const res=await run(op,one,{},true,disabled)
+  assert.equal(res.code,404)
+  assert.equal(res.data.error,'DISABLED')
+ }
+ assert.equal(random.length,0)
+})
+async function run(action,secret,body={},consent=true,endpoint=enabled){
  const out={setHeader(){},status(code){this.code=code;return this},json(result){this.data=result}}
- await api({method:'POST',query:{action},headers:{'content-type':'application/json','x-policy':consent?'xletter-v1':'','x-private-key':secret,'x-vercel-forwarded-for':secret},body},out)
+ await endpoint({method:'POST',query:{action},headers:{'content-type':'application/json','x-policy':consent?'xletter-v1':'','x-private-key':secret,'x-vercel-forwarded-for':secret},body},out)
  return out
 }
 const letter={text:'Hope your holiday is full of gentle winter sunshine!',font:'pen',theme:'cream',ink:'#38261e'}
