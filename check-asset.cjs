@@ -14,12 +14,16 @@ function classify(e){
  return Number.isInteger(e.code)?e.code:'unknown'
 }
 async function main(){
- if(process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='main'||!process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Check one disposable Firestore asset'))return
+ if(process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='main'||!process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Validate service account input formatting'))return
  report.stage='init'
  const {cert,initializeApp}=require('firebase-admin/app')
  const {initializeFirestore}=require('firebase-admin/firestore')
  const config=require('./server/firebaseConfig').firebaseConfig(process.env)
  report.normalized=config.projectId!==process.env.FIREBASE_PROJECT_ID||config.clientEmail!==process.env.FIREBASE_CLIENT_EMAIL||config.privateKey.trim()!==process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g,'\n').trim()
+ if(!config.privateKey.includes('-----BEGIN ')||!config.privateKey.includes('-----END ')){
+  report.stage='incomplete-input'
+  return
+ }
  const credential=cert(config)
  report.stage='authentication'
  await credential.getAccessToken()
