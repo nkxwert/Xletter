@@ -39,3 +39,15 @@ body .postOffice .prefBtn{background:#16453e;color:white;border-radius:18px;padd
 @media(prefers-reduced-motion:reduce){.postOffice .ticketProgress::before{display:none}}
 .postOffice a.discordInvite{display:block;background:#4854cc;color:white;text-decoration:none;text-align:center;font-size:16px;font-weight:700;border-radius:12px;padding:13px;margin:16px 0 8px}
 .postOffice form summary{cursor:pointer;color:#174537;font-weight:700;padding:12px 0;border-top:1px solid #ded6c6;margin-top:16px}
+#scene #vault{white-space:nowrap;border-radius:24px;border:1px solid #ffdfad99;background:#0c203ccc;color:#ffe6b4;font-size:14px;padding:9px 14px}
+@media(max-width:480px){
+ #scene header{gap:10px;padding-inline:4%}
+ #scene #vault{padding:8px 10px;font-size:13px}
+ #scene #help{white-space:nowrap}
+}
+@media(max-width:355px){
+ #scene header{gap:7px;padding-inline:3%}
+ #scene #logo{font-size:24px;gap:4px}
+ #scene #logo svg{width:24px}
+}
+.postOffice a.emailSupport,.postOffice button.savePrivate,#studio #saveOwner .savePrivate{display:block;text-align:center;width:100%;margin-top:16px;padding:12px;background:#e5efe9;color:#15493f;border-radius:12px;font-size:15px;font-weight:bold;text-decoration:none}

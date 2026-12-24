@@ -96,15 +96,15 @@ test('contact minimization, Discord allowlist and reviewed removal hold',async t
  const target=token(),id=hash(target)
  await db.save(id,{strokes:[],image:'photo',text:'hello'},{expires:Date.now()+90*86400000})
  const contact=kind=>run('contact',token(),{kind,target,message:'private'})
- assert.ok((await contact('help')).data.sent)
- assert.equal(reports.at(-1)[4],'')
- assert.deepEqual(JSON.parse(calls[0]),{content:'Xletter · 일반 문의·이의 제기 접수',allowed_mentions:{parse:[]}})
- process.env.DISCORD_WEBHOOK_URL='https://example.org/api/webhooks/123/mock'
- assert.ok((await contact('privacy')).data.sent)
- assert.equal(calls.length,1)
- assert.equal(reports.at(-1)[4],'')
- delete process.env.DISCORD_WEBHOOK_URL
+ for(const kind of ['help','privacy'])assert.equal((await contact(kind)).code,400)
+ assert.equal(calls.length,0)
+ assert.equal(reports.length,0)
  assert.ok((await contact('removal')).data.sent)
+ assert.deepEqual(JSON.parse(calls[0]),{content:'Xletter · 삭제 요청 접수',allowed_mentions:{parse:[]}})
+ process.env.DISCORD_WEBHOOK_URL='https://example.org/api/webhooks/123/mock'
+ assert.ok((await contact('removal')).data.sent)
+ assert.equal(calls.length,1)
+ delete process.env.DISCORD_WEBHOOK_URL
  const request=reports.at(-1)
  request[7]='approved'
  await db.sweep()

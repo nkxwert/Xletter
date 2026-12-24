@@ -14,10 +14,10 @@ async function community(db,action,req){
  const b=req.body||{},secret=req.headers['x-private-key']
  if(action==='contact'){
   const linked=['report','removal'].includes(b.kind)
-  if(!['report','privacy','help','removal'].includes(b.kind)||typeof b.message!=='string'||!b.message.trim()||b.message.length>500||
-    (linked&&!key(b.target)))return {invalid:true}
+  if(!linked||typeof b.message!=='string'||!b.message.trim()||b.message.length>500||
+    !key(b.target))return {invalid:true}
   const ticket=token()
-  const result=await db.operation(action,hash(ticket),{kind:b.kind,message:b.message,policy,target:linked?hash(b.target):''})
+  const result=await db.operation(action,hash(ticket),{kind:b.kind,message:b.message,policy,target:hash(b.target)})
   if(result.sent)await notifyContact(b.kind)
   return {...result,ticket}
  }
