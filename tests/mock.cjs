@@ -2,6 +2,7 @@
 const vm=require('node:vm'),fs=require('node:fs')
 const {handler}=require('../api/letters')
 const {store}=require('../server/storage')
+delete process.env.DISCORD_WEBHOOK_URL
 const rows=[],assets=new Map()
 const random=[],reports=[]
 function tab(data,id){
@@ -10,7 +11,7 @@ function tab(data,id){
  createTextFinder:key=>({matchEntireCell:()=>({findNext:()=>{
   const n=data.findIndex(r=>r[0]===key)
   return n<0?null:{getRow:()=>n+2}
- }})}),getValue:()=>data[i-2][col-1],setValue:v=>data[i-2][col-1]=v,
+ }})}),getValue:()=>i===1&&col===8?'Removal approval':data[i-2][col-1],setValue:v=>data[i-2][col-1]=v,
  getValues:()=>data.slice(i-2,i-2+count).map(row=>[...row])
  })}
 }

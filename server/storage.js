@@ -52,12 +52,6 @@ async function sheet(action,id,record,timeout=20000){
 function store(sheetRequest=sheet,collection=assets){
  return {
   operation:sheetRequest,
-  async remove(id,owner){
-   const result=await sheetRequest('mark',id,{owner})
-   if(result.denied||result.missing)return result
-   if(result.asset)await collection().doc(id).delete()
-   return sheetRequest('erase',id,{owner})
-  },
   async sweep(){
    const {due}=await sheetRequest('sweep','0'.repeat(64),{})
    for(const id of due){
@@ -101,7 +95,7 @@ function store(sheetRequest=sheet,collection=assets){
   async read(id){
    const row=await sheetRequest('get',id)
    if(row?.letterId&&row.letterId!==id)throw new StorageError('SHEETS_ROW')
-   if(!row||row.hidden||row.deleted||row.expires<=Date.now())return null
+   if(!row||row.hidden||row.deleteAt||row.deleted||row.expires<=Date.now())return null
    if(!row.checksum)return {...row.meta,strokes:[],image:''}
    const data=(await collection().doc(id).get()).data()
    if(!data||digest(data.bytes)!==row.checksum)throw Error('Incomplete letter')

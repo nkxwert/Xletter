@@ -18,6 +18,14 @@ with sync_playwright() as p:
         t.tap('.postOffice .close')
     else:
         assert t.locator('#mailbox').count()==0
+    t.get_by_text('신고·문의',exact=True).first.tap()
+    field=t.get_by_label('관련 편지 링크')
+    assert field.is_hidden()
+    t.get_by_label('분류').select_option('removal')
+    field.fill('example')
+    t.get_by_label('분류').select_option('help')
+    assert field.is_hidden() and field.input_value()==''
+    t.tap('.postOffice .close')
     t.tap('#hero .red')
     t.tap('button[data-mode=text]');t.fill('textarea','겨울')
     assert t.is_hidden('#sendNotice') and not t.locator('#accept').count()
@@ -27,8 +35,10 @@ with sync_playwright() as p:
     assert owner!=reader
     t.goto(owner)
     t.on('dialog',lambda d:d.accept())
-    t.get_by_text('영구 삭제',exact=True).tap()
-    t.get_by_text('삭제했습니다.',exact=True).wait_for()
+    t.get_by_text('삭제 예약',exact=True).tap()
+    t.get_by_text('삭제 예약 취소',exact=True).tap()
+    t.get_by_text('삭제 예약',exact=True).tap()
+    t.get_by_text('삭제 예약 취소',exact=True).wait_for()
     t.goto(reader)
     t.get_by_text('편지를 찾지 못했어요.',exact=False).wait_for()
     print('community, direct send and owner deletion OK')

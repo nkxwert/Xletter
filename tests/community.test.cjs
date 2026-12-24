@@ -40,12 +40,24 @@ test('consent, screening, moderation, one-to-one matching, reports, limits',asyn
  assert.equal((await run('submit',two,letter)).data.error,'LIMIT')
 })
 test('management, expiration and attachments',async()=>{
- const owner=token(),id=hash(token())
+ const owner=token(),key=token(),id=hash(key)
  const data={text:'hello',image:'photo',strokes:[]}
- await db.save(id,data,{owner:hash(owner),expires:Date.now()+30000})
- assert.ok((await db.remove(id,hash(token()))).denied)
+ await db.save(id,data,{owner:hash(owner),expires:Date.now()+30*86400000})
+ assert.equal((await run('delete',token(),{id:key})).code,404)
  assert.equal((await db.read(id)).image,'photo')
- assert.ok((await db.remove(id,hash(owner))).deleted)
+ const start=Date.now()
+ const at=(await run('delete',owner,{id:key})).data.deleteAt
+ assert.ok(at>=start+10*86400000)
+ assert.equal((await run('delete',owner,{id:key})).data.deleteAt,at)
+ assert.equal(await db.read(id),null)
+ await db.sweep()
+ assert.equal(assets.size,1)
+ assert.equal((await run('cancelDelete',owner,{id:key})).data.deleteAt,null)
+ assert.equal((await db.read(id)).image,'photo')
+ await run('delete',owner,{id:key})
+ rows[0][2]=JSON.stringify({...JSON.parse(rows[0][2]),deleteAt:Date.now()-1})
+ assert.equal((await run('cancelDelete',owner,{id:key})).code,404)
+ await db.sweep()
  assert.equal(assets.size,0);assert.equal(rows.length,0)
  await db.save(id,data,{expires:Date.now()-1})
  assert.equal(await db.read(id),null)
@@ -75,4 +87,34 @@ test('cleanup requires an authenticated cron GET',async t=>{
   process.env.CRON_SECRET='test'
   res.code=0
  }
+})
+test('contact minimization, Discord allowlist and reviewed removal hold',async t=>{
+ const original=global.fetch,calls=[]
+ t.after(()=>{global.fetch=original;delete process.env.DISCORD_WEBHOOK_URL;reports.length=0;rows.length=0;assets.clear()})
+ global.fetch=async(url,opts)=>{calls.push(opts.body);return {ok:true}}
+ process.env.DISCORD_WEBHOOK_URL='https://discord.com/api/webhooks/123/mock'
+ const target=token(),id=hash(target)
+ await db.save(id,{strokes:[],image:'photo',text:'hello'},{expires:Date.now()+90*86400000})
+ const contact=kind=>run('contact',token(),{kind,target,message:'private'})
+ assert.ok((await contact('help')).data.sent)
+ assert.equal(reports.at(-1)[4],'')
+ assert.deepEqual(JSON.parse(calls[0]),{content:'Xletter · 일반 문의·이의 제기 접수',allowed_mentions:{parse:[]}})
+ process.env.DISCORD_WEBHOOK_URL='https://example.org/api/webhooks/123/mock'
+ assert.ok((await contact('privacy')).data.sent)
+ assert.equal(calls.length,1)
+ assert.equal(reports.at(-1)[4],'')
+ delete process.env.DISCORD_WEBHOOK_URL
+ assert.ok((await contact('removal')).data.sent)
+ const request=reports.at(-1)
+ request[7]='approved'
+ await db.sweep()
+ assert.equal((await db.read(id)).image,'photo')
+ request[1]=new Date(Date.now()-10*86400000-1)
+ request[7]=''
+ await db.sweep()
+ assert.ok(await db.read(id))
+ request[7]='approved'
+ await db.sweep()
+ assert.equal(await db.read(id),null)
+ assert.equal(assets.size,0)
 })

@@ -1,9 +1,10 @@
+const {notifyContact}=require('./discord')
 const {createHash,randomBytes}=require('node:crypto')
 const token=()=>randomBytes(24).toString('base64url')
 const hash=t=>createHash('sha256').update(t).digest('hex')
 const key=t=>typeof t==='string'&&/^[-_A-Za-z0-9]{32}$/.test(t)
 const policy='xletter-v2'
-const actions=['inbox','submit','flag','react','withdraw','contact','ticket','delete']
+const actions=['inbox','submit','flag','react','withdraw','contact','ticket','delete','manage','cancelDelete']
 const protectedActions=['submit','flag','contact']
 function screen(text){
  const normalized=text.normalize('NFKC').toLowerCase().replace(/[\s\u200b-\u200f]/gu,'')
@@ -12,17 +13,19 @@ function screen(text){
 async function community(db,action,req){
  const b=req.body||{},secret=req.headers['x-private-key']
  if(action==='contact'){
-  if(!['report','privacy','help'].includes(b.kind)||typeof b.message!=='string'||!b.message.trim()||b.message.length>500||
-    (b.target&&!key(b.target))||(b.kind==='report'&&!b.target))return {invalid:true}
+  const linked=['report','removal'].includes(b.kind)
+  if(!['report','privacy','help','removal'].includes(b.kind)||typeof b.message!=='string'||!b.message.trim()||b.message.length>500||
+    (linked&&!key(b.target)))return {invalid:true}
   const ticket=token()
-  const result=await db.operation(action,hash(ticket),{kind:b.kind,message:b.message,policy,target:b.target?hash(b.target):''})
+  const result=await db.operation(action,hash(ticket),{kind:b.kind,message:b.message,policy,target:linked?hash(b.target):''})
+  if(result.sent)await notifyContact(b.kind)
   return {...result,ticket}
  }
  if(!key(secret))return {invalid:true}
  const user=hash(secret)
- if(action==='delete'){
+ if(['delete','manage','cancelDelete'].includes(action)){
   if(!key(b.id))return {invalid:true}
-  return db.remove(hash(b.id),user)
+  return db.operation(action==='delete'?'schedule':action,hash(b.id),{owner:user})
  }
  if(action==='ticket'||action==='inbox')return db.operation(action,user,{})
  if(action==='submit'){

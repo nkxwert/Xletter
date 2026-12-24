@@ -24,7 +24,7 @@ function doPost(e){
   const props=PropertiesService.getScriptProperties()
   const body=JSON.parse(e.postData.contents)
   const {secret,id,action,record}=body
-  const ops=['mark','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
+  const ops=['schedule','manage','cancelDelete','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
   const keys=action!=='get'?['secret','id','action','record']:['secret','id','action']
   if(!['get','put',...ops].includes(action)||typeof id!=='string'||
      Object.keys(body).some(key=>!keys.includes(key)))return send({ok:false})
@@ -90,6 +90,11 @@ function setupCommunity(){
   const columns=tabs[name]
   if(!tab.getLastRow())tab.appendRow(columns)
   else if(tab.getRange(1,1,1,columns.length).getValues()[0].some((v,i)=>v!==columns[i]))throw Error('열 확인 필요 '+name)
+  if(name==='Reports'){
+   const header=tab.getRange(1,8)
+   if(!header.isBlank()&&header.getValue()!=='Removal approval')throw Error('Reports H열 확인 필요')
+   header.setValue('Removal approval')
+  }
   props.setProperty(key,String(tab.getSheetId()))
  }
 }
@@ -109,30 +114,48 @@ function community_(book,props,direct,action,id,r){
  const now=Date.now(),month=30*86400000
  const random=()=>extra_(book,props,'RandomLetters')
  const reports=()=>extra_(book,props,'Reports')
- if(action==='erase'||action==='mark'){
+ const hold=10*86400000
+ if(['schedule','manage','cancelDelete','erase'].includes(action)){
   const n=row_(direct,id)
   if(!n)return {missing:true}
   const cell=direct.getRange(n,3),data=JSON.parse(cell.getValue())
-  if(!((data.expires&&data.expires<=now)||(r.owner&&r.owner===data.owner)))return {denied:true}
-  if(action==='mark'){
-   cell.setValue(JSON.stringify({deleted:true,owner:data.owner,checksum:data.checksum,expires:now}))
-   return {asset:!!data.checksum}
+  if(action==='erase'){
+   if(!data.deleted||!(data.expires<=now))return {denied:true}
+   direct.deleteRow(n)
+   return {deleted:true}
   }
-  if(!data.deleted)return {denied:true}
-  direct.deleteRow(n)
-  return {deleted:true}
+  if(!r.owner||r.owner!==data.owner||data.deleted||data.expires<=now)return {denied:true}
+  if(action==='schedule'&&!data.deleteAt){
+   data.deleteAt=Math.min(now+hold,data.expires||Infinity)
+   cell.setValue(JSON.stringify(data))
+  }
+  if(action==='cancelDelete'){
+   if(!data.deleteAt||data.deleteAt<=now)return {denied:true}
+   delete data.deleteAt
+   cell.setValue(JSON.stringify(data))
+  }
+  return {deleteAt:data.deleteAt||null}
  }
  if(action==='sweep'){
-  for(const [tab,cols] of [[random(),8],[reports(),7]]){
-   const entries=rows_(tab,cols)
-   for(let i=entries.length-1;i>=0;i--)if(entries[i][cols-1]&&Number(entries[i][cols-1])<=now)tab.deleteRow(i+2)
+  const approved=new Set()
+  const inbox=reports()
+  const review=inbox.getRange(1,8).getValue()==='Removal approval'
+  for(const [tab,cols] of [[random(),8],[inbox,7]]){
+   const entries=rows_(tab,tab===inbox&&review?8:cols)
+   for(let i=entries.length-1;i>=0;i--){
+    const row=entries[i]
+    if(tab===inbox&&review&&row[2]==='removal'&&row[7]==='approved'&&
+       Number(row[1])>0&&Number(row[1])+hold<=now&&/^[a-f0-9]{64}$/.test(row[4]))approved.add(row[4])
+    if(row[cols-1]&&Number(row[cols-1])<=now)tab.deleteRow(i+2)
+   }
   }
   const due=[]
   const entries=rows_(direct,3)
   for(let i=entries.length-1;i>=0;i--){
    let item
    try{item=JSON.parse(entries[i][2])}catch{continue}
-   if(!item?.expires||item.expires>now)continue
+   if(!item||(item.letterId&&item.letterId!==entries[i][0]))continue
+   if(!(item.expires&&item.expires<=now)&&!(item.deleteAt&&item.deleteAt<=now)&&!approved.has(entries[i][0]))continue
    if(item.checksum){
     direct.getRange(i+2,3).setValue(JSON.stringify({deleted:true,expires:now,checksum:item.checksum}))
     due.push(entries[i][0])

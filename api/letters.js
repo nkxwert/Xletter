@@ -41,7 +41,7 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   }
   const action=req.query?.action
   if(action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
-  if(action&&!randomMailbox&&!['contact','ticket','delete'].includes(action))return fail(404,'DISABLED')
+  if(action&&!randomMailbox&&!['contact','ticket','delete','manage','cancelDelete'].includes(action))return fail(404,'DISABLED')
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
   const token=write?randomBytes(24).toString('base64url'):req.headers['x-letter-id']
