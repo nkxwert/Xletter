@@ -1,3 +1,4 @@
+from consent import approve
 """Local test server only. Check real hash navigation and short landscape screens."""
 from playwright.sync_api import sync_playwright
 
@@ -19,7 +20,7 @@ with sync_playwright() as p:
     t.wait_for_selector('#demo')
     t.tap('#next')
     assert t.input_value('textarea')=='안녕, 겨울'
-    t.tap('#share')
+    t.tap('#share');approve(t)
     t.wait_for_selector('#link')
     link=t.input_value('#link')
     t.tap('#sharing .close')

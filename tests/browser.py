@@ -1,3 +1,4 @@
+from consent import approve
 from playwright.sync_api import sync_playwright
 import sys
 live=len(sys.argv)>1
@@ -24,7 +25,7 @@ with sync_playwright() as p:
   t.wait_for_selector('.ln-layer');t.click('#next');t.click('#next');assert pos()==before,(before,pos())
   t.click('#next')
   if not live:
-   t.click('#share');t.wait_for_timeout(600);print(t.inner_text('#status'))
+   t.click('#share');approve(t);t.wait_for_timeout(600);print(t.inner_text('#status'))
    t.wait_for_selector('#link');link=t.input_value('#link')
    r=b.new_page(viewport={'width':420,'height':820},reduced_motion='reduce')
    r.on('pageerror',lambda e:print(e))

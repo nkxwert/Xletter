@@ -24,18 +24,33 @@ async function sheet(action,id,record){
 }
 function store(sheetRequest=sheet,collection=assets){
  return {
-  async save(id,{strokes,image,...meta}){
-   if(!strokes.length&&!image)return sheetRequest('put',id,{meta})
+  operation:sheetRequest,
+  async remove(id,owner){
+   const result=await sheetRequest('mark',id,{owner})
+   if(result.denied||result.missing)return result
+   if(result.asset)await collection().doc(id).delete()
+   return sheetRequest('erase',id,{owner})
+  },
+  async sweep(){
+   const {due}=await sheetRequest('sweep','0'.repeat(64),{})
+   for(const id of due){
+    await collection().doc(id).delete()
+    await sheetRequest('erase',id,{})
+   }
+   return {ok:true}
+  },
+  async save(id,{strokes,image,...meta},lifecycle){
+   if(!strokes.length&&!image)return sheetRequest('put',id,{meta,...lifecycle})
    const bytes=gzipSync(JSON.stringify({strokes,image}))
    if(bytes.length>950000)throw new RangeError('assets')
    const ref=collection().doc(id)
    await ref.create({bytes,createdAt:new Date()})
    // A timeout can occur after Sheets has committed. Keep assets on ambiguous failures.
-   await sheetRequest('put',id,{meta,checksum:digest(bytes)})
+   await sheetRequest('put',id,{meta,...lifecycle,checksum:digest(bytes)})
   },
   async read(id){
    const row=await sheetRequest('get',id)
-   if(!row)return null
+   if(!row||row.hidden||row.deleted||row.expires<=Date.now())return null
    if(!row.checksum)return {...row.meta,strokes:[],image:''}
    const data=(await collection().doc(id).get()).data()
    if(!data||digest(data.bytes)!==row.checksum)throw Error('Incomplete letter')

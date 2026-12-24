@@ -1,3 +1,4 @@
+import {consent,initCommunity} from './lib/community'
 import {draft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
@@ -22,7 +23,7 @@ const studio=document.querySelector('#studio')
 import settingsHTML from "./settings.html"
 studio.innerHTML=`
 <div id="loading" hidden><div role="status" aria-live="polite"><div class="mail">✉</div><strong>편지를 가져오는 중…</strong><div class="dots"><span></span><span></span><span></span></div></div><button id="cancel">돌아가기</button></div>
-<img id="photoLayer" alt="" hidden><button id="opening" aria-label="개봉 애니메이션 건너뛰기" hidden><span><b></b><em>✦</em></span></button>
+<img id="photoLayer" alt="사용자가 선택한 배경 사진" hidden><button id="opening" aria-label="개봉 애니메이션 건너뛰기" hidden><span><b></b><em>✦</em></span></button>
 <nav>
 <button id="back" aria-label="뒤로">‹</button>
 <div id="modes">
@@ -30,17 +31,17 @@ studio.innerHTML=`
 <button data-mode="text"><b>T</b>글쓰기</button>
 <button data-mode="pen"><span id="picon"></span>펜</button>
 <button data-mode="move"><span id="hicon"></span>이동</button></div>
-<strong id="heading"></strong><div id="actions"><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
+<strong id="heading"></strong><div id="actions"><button hidden id="report">신고·문의</button><button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span></span></button><button hidden id="share">보내기</button></div></nav>
 <div id="options">${settingsHTML}
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
 <div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button></div>
-<dialog id="draftDialog"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
+<dialog id="draftDialog" aria-labelledby="draftTitle"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
 <small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
 <button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
-<dialog id="sharing"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button></dialog>
+<dialog id="sharing" aria-label="편지 공유"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><form id="accept"><fieldset></fieldset><button class="red">동의하고 링크 만들기</button></form><div id="status" role="status"></div><div id="captcha" hidden></div><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 공유하지 말고 따로 복사해 두세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -57,6 +58,7 @@ let W=640,H=880,strokes=[],savedSize
 let theme=0,mode='pen',last='pen',savedTheme=0,z=1,x=0,y=0,fit=1
 function decorate(n){
  theme=n;sheet.style.backgroundColor=themes()[n][1]
+ $('#art').setAttribute('aria-hidden','true')
  $('#art').innerHTML=`<svg viewBox="0 0 ${W} ${H}">`+themes()[n][2]+'</svg>'
  Array.from($('#design').children).forEach((b,i)=>b.classList.toggle('chosen',i===n))
 }
@@ -131,11 +133,14 @@ const reading=()=>mode==='received'||mode==='read'||mode==='sample'
 function setMode(m){
  focusView(false)
  mode=m;studio.dataset.mode=m
+ $('#viewport').setAttribute('aria-label',reading()?'편지 읽기':'편지 편집')
+ $('#viewport').tabIndex=0
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
+ $('#report').hidden=m!=='received'
  $('#share').hidden=m==='sample'||m==='received'
  $('#heading').textContent=m==='sample'||m==='received'?'도착한 편지':'미리보기'
  $('#next span').textContent=m==='sample'||m==='received'?'편지 쓰기':reading()?'이어서 쓰기':'미리보기'
- for(const b of studio.querySelectorAll('[data-mode] button[data-mode]'))b.classList.toggle('chosen',b.dataset.mode===m)
+ for(const b of studio.querySelectorAll('button[data-mode]')){b.classList.toggle('chosen',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))}
  input.readOnly=m!=='text'
  input.placeholder=m==='text'?'여기에 마음을 적어보세요.':''
  draftButton.hidden=reading()
@@ -321,7 +326,7 @@ function snapshot(){
 }
 async function requestLetter(id,body,captcha){
  const response=await fetch('/api/letters',{
-  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v1'}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
   signal:AbortSignal.timeout(30000),cache:'no-store'
  })
  const result=await response.json()
@@ -339,11 +344,27 @@ const errors={
  INVALID:'편지 내용을 확인해 주세요.',
  MISSING:'편지를 찾지 못했어요. 받은 링크를 확인해 주세요.'
 }
+const accept=$('#accept'),owner=$('#owner')
+$('#copyOwner').onclick=async e=>{
+ const field=owner.querySelector('input')
+ field.select()
+ try{await navigator.clipboard.writeText(field.value);e.target.textContent='복사 완료'}catch{field.focus()}
+}
 let lastSaved,pending=false
 $('#share').onclick=async()=>{
  if(pending)return
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
- if(!sharing.open)sharing.showModal()
+ if(!sharing.open){
+  sharing.showModal()
+  owner.hidden=true;owner.open=false
+  $('#copyOwner').textContent='관리 링크 복사'
+  accept.hidden=false
+  status.textContent=''
+  $('#retry').hidden=copy.hidden=link.hidden=$('#nativeShare').hidden=true
+  consent(accept.querySelector('fieldset'),'글·디자인·손글씨·사진을 공유와 관리 목적으로 저장합니다. 새 링크는 90일간 유효하며 링크를 가진 누구나 열 수 있어요. 민감한 정보는 적지 마세요.')
+  return
+ }
+ accept.hidden=true
  $('#retry').hidden=true
  $('#nativeShare').hidden=copy.hidden=link.hidden=true
  status.textContent='편지를 저장하는 중…'
@@ -354,20 +375,25 @@ $('#share').onclick=async()=>{
    const token=await challenge(sharing,$('#captcha'),status)
    if(!sharing.open)return
    status.textContent='편지를 저장하는 중…'
-   const {id}=await requestLetter(null,body,token)
+   const {id,manage}=await requestLetter(null,body,token)
    if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error()
-   lastSaved={body,id}
+   lastSaved={body,id,manage}
   }
   link.value=location.origin+'/#l/'+lastSaved.id
+  if(lastSaved.manage){
+   owner.hidden=false
+   owner.querySelector('input').value=location.origin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
+  }
   copy.hidden=link.hidden=false
   $('#nativeShare').hidden=typeof navigator.share!=='function'
-  status.textContent='링크를 가진 누구나 이 편지를 읽을 수 있어요. 수정 후에는 새 링크를 만들어 주세요.'
+  status.textContent='읽기 링크는 90일 동안 유효해요. 아래 관리 링크는 지금 따로 보관해 주세요.'
  }catch(e){
   if(e.message==='CLOSED')return
   $('#retry').hidden=false
   status.textContent=errors[e.message]||'저장하지 못했어요. 잠시 후 다시 시도해 주세요.'}
  finally{pending=false}
 }
+accept.onsubmit=e=>{e.preventDefault();$('#share').onclick()}
 $('#retry').onclick=()=>$('#share').onclick()
 $('#nativeShare').onclick=async()=>{
  try{await navigator.share({title:'Xletter',text:'크리스마스 편지가 도착했어요.',url:link.value})}
@@ -523,6 +549,15 @@ async function receive(id){
   $('#loading strong').textContent=e.message==='MISSING'?errors.MISSING:'편지를 불러오지 못했어요. 다시 시도해 주세요.'
  }
 }
+initCommunity()
+window.addEventListener('keydown',e=>{
+ if(studio.hidden||document.querySelector('dialog[open]')||e.target.matches('textarea:not([readonly]),input,select')||e.ctrlKey||e.metaKey||e.altKey)return
+ const delta={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key]
+ if(delta){e.preventDefault();magnify(1,0,0,...delta)}
+ if(['+','='].includes(e.key))magnify(1.25)
+ if(e.key==='-')magnify(.8)
+ if(e.key==='0')reset()
+})
 if(location.hash.startsWith('#l/'))receive(location.hash.slice(3))
 else if(location.hash==='#write')window.start()
 else if(location.hash==='#sample')window.sample()

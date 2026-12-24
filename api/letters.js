@@ -1,3 +1,4 @@
+const {community,actions,protectedActions,hash,token:newToken,policy}=require('../server/community')
 const turnstile=require('../server/turnstile')
 const {randomBytes,createHash}=require('node:crypto')
 const {store}=require('../server/storage')
@@ -38,30 +39,46 @@ function handler(db=store()){
    const settings=turnstile.config()
    return res.status(settings.error?503:200).json(settings)
   }
+  const action=req.query?.action
+  if(action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
   const token=write?randomBytes(24).toString('base64url'):req.headers['x-letter-id']
   if(typeof token!=='string'||!/^[-_A-Za-z0-9]{32}$/.test(token))return fail(400,'INVALID')
   if(write){
    if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'TYPE')
-   if(!valid(req.body))return fail(400,'INVALID')
+   if((!action||protectedActions.includes(action))&&req.headers['x-policy']!==policy)return fail(400,'CONSENT')
+   if(action&&(!req.body||typeof req.body!=='object'||JSON.stringify(req.body).length>5000))return fail(400,'INVALID')
+   if(!action&&!valid(req.body))return fail(400,'INVALID')
    if(Buffer.byteLength(JSON.stringify(req.body))>3400000)return fail(413,'SIZE')
   }
   const env=process.env
   if(!env.APPS_SCRIPT_URL||!env.APPS_SCRIPT_SECRET)return fail(503,'SETUP')
-  if(write&&(req.body.image||req.body.strokes.length)&&!(env.FIREBASE_PROJECT_ID&&env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY))return fail(503,'FIREBASE')
-  if(write){
+  if(write&&!action&&(req.body.image||req.body.strokes.length)&&!(env.FIREBASE_PROJECT_ID&&env.FIREBASE_CLIENT_EMAIL&&env.FIREBASE_PRIVATE_KEY))return fail(503,'FIREBASE')
+  if(write&&(!action||protectedActions.includes(action))){
    const settings=turnstile.config()
    if(settings.error)return fail(503,settings.error)
    if(settings.enabled){
     try{
-     if(!await turnstile.verify(req.headers['x-turnstile-token']))return fail(403,'CAPTCHA')
+     if(!await turnstile.verify(req.headers['x-turnstile-token'],action||'create_letter'))return fail(403,'CAPTCHA')
     }catch{return fail(502,'CAPTCHA_LOAD')}
    }
   }
   const id=createHash('sha256').update(token).digest('hex')
   try{
-   if(write){await db.save(id,req.body);return res.status(201).json({id:token})}
+   if(action){
+    const result=await community(db,action,req)
+    if(result.invalid)return fail(400,'INVALID')
+    if(result.blocked)return fail(400,'BLOCKED')
+    if(result.limit)return fail(429,'LIMIT')
+    if(result.denied||result.missing)return fail(404,'MISSING')
+    return res.status(200).json(result)
+   }
+   if(write){
+    const manage=newToken(),expires=Date.now()+90*86400000
+    await db.save(id,req.body,{owner:hash(manage),expires,policy})
+    return res.status(201).json({id:token,manage,expires})
+   }
    const letter=await db.read(id)
    if(!letter)return fail(404,'MISSING')
    if(!valid(letter))throw Error('Invalid stored letter')

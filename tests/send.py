@@ -1,3 +1,4 @@
+from consent import approve
 from playwright.sync_api import sync_playwright
 import sys
 with sync_playwright() as p:
@@ -11,7 +12,7 @@ with sync_playwright() as p:
   t.set_viewport_size({'width':width,'height':820})
   for mode in ['design','pen','move','text']:
    t.tap('button[data-mode='+mode+']')
-   assert t.evaluate("""Array.from(document.querySelectorAll('nav button')).every(b=>{
+   assert t.evaluate("""Array.from(document.querySelectorAll('nav button:not([hidden])')).every(b=>{
     const r=b.getBoundingClientRect()
     return r.left>=0 && r.right<=innerWidth && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
    })"""),(width,mode)
@@ -20,7 +21,7 @@ with sync_playwright() as p:
  t.fill('textarea','메리 크리스마스!')
  t.screenshot(path='/workspace/send-mobile.jpg',quality=90)
  if len(sys.argv)==1:
-  t.tap('#share');t.wait_for_selector('#nativeShare');t.tap('#nativeShare')
+  t.tap('#share');approve(t);t.wait_for_selector('#nativeShare');t.tap('#nativeShare')
   assert t.evaluate('window.sent')==t.input_value('#link')
   t.tap('#sharing .close')
  t.tap('#next');t.wait_for_selector('#share')

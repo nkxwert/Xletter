@@ -5,7 +5,7 @@ function config(){
  if(!siteKey||!secret)return {error:'CAPTCHA_SETUP'}
  return {enabled:true,siteKey}
 }
-async function verify(token){
+async function verify(token,action='create_letter'){
  if(typeof token!=='string'||!token.trim()||token.length>2048)return false
  const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
   method:'POST',signal:AbortSignal.timeout(9000),
@@ -13,7 +13,7 @@ async function verify(token){
  })
  if(!response.ok)throw Error('Turnstile unavailable')
  const result=await response.json()
- return result.success===true&&result.action==='create_letter'&&
+ return result.success===true&&result.action===action&&
   result.hostname===(process.env.TURNSTILE_HOSTNAME||'xletter-irl.vercel.app')
 }
 module.exports={config,verify}

@@ -24,15 +24,26 @@ function doPost(e){
   const props=PropertiesService.getScriptProperties()
   const body=JSON.parse(e.postData.contents)
   const {secret,id,action,record}=body
-  const keys=action==='put'?['secret','id','action','record']:['secret','id','action']
-  if(!['get','put'].includes(action)||typeof id!=='string'||
+  const ops=['mark','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
+  const keys=action!=='get'?['secret','id','action','record']:['secret','id','action']
+  if(!['get','put',...ops].includes(action)||typeof id!=='string'||
      Object.keys(body).some(key=>!keys.includes(key)))return send({ok:false})
   if(!secret||secret!==props.getProperty('APPS_SCRIPT_SECRET')||!/^[a-f0-9]{64}$/.test(id))return send({ok:false})
   const bookId=props.getProperty('BOOK_ID')
   const tabId=props.getProperty('XLETTER_SHEET_ID')
   if(!bookId||!tabId)return send({ok:false})
-  const sheet=SpreadsheetApp.openById(bookId).getSheetByName('Xletter')
+  const book=SpreadsheetApp.openById(bookId)
+  const sheet=book.getSheetByName('Xletter')
   if(!sheet||String(sheet.getSheetId())!==tabId)return send({ok:false})
+  if(ops.includes(action)){
+   const lock=LockService.getScriptLock()
+   lock.waitLock(8000)
+   try{
+    const result=community_(book,props,sheet,action,id,record||{})
+    SpreadsheetApp.flush()
+    return send({ok:true,record:result})
+   }finally{lock.releaseLock()}
+  }
   if(action==='put'){
    const json=JSON.stringify(record)
    if(!record.meta||json.length>48000)return send({ok:false})
@@ -47,4 +58,131 @@ function doPost(e){
   }
  }catch(err){}
  return send({ok:false})
+}
+
+// Extra tabs are created and pinned only from the bound spreadsheet editor.
+function setupCommunity(){
+ setup()
+ const props=PropertiesService.getScriptProperties()
+ const book=SpreadsheetApp.getActiveSpreadsheet()
+ const tabs={
+  RandomLetters:['ID','Created','Browser','Status','Letter JSON','Partner','Reaction','Expires'],
+  Reports:['Ticket','Created','Category','Details JSON','Target','Reply','Expires']
+ }
+ for(const name of Object.keys(tabs)){
+  const key=name+'_ID',pin=props.getProperty(key)
+  let tab=book.getSheetByName(name)
+  if(pin&&(!tab||String(tab.getSheetId())!==pin))throw Error('등록 탭 확인 필요 '+name)
+  if(!tab)tab=book.insertSheet(name)
+  const columns=tabs[name]
+  if(!tab.getLastRow())tab.appendRow(columns)
+  else if(tab.getRange(1,1,1,columns.length).getValues()[0].some((v,i)=>v!==columns[i]))throw Error('열 확인 필요 '+name)
+  props.setProperty(key,String(tab.getSheetId()))
+ }
+}
+function extra_(book,props,name){
+ const tab=book.getSheetByName(name)
+ if(!tab||String(tab.getSheetId())!==props.getProperty(name+'_ID'))throw Error('setupCommunity')
+ return tab
+}
+function row_(tab,id){
+ const hit=tab.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext()
+ return hit?hit.getRow():0
+}
+function rows_(tab,n){
+ return tab.getLastRow()<2?[]:tab.getRange(2,1,tab.getLastRow()-1,n).getValues()
+}
+function community_(book,props,direct,action,id,r){
+ const now=Date.now(),month=30*86400000
+ const random=()=>extra_(book,props,'RandomLetters')
+ const reports=()=>extra_(book,props,'Reports')
+ if(action==='erase'||action==='mark'){
+  const n=row_(direct,id)
+  if(!n)return {missing:true}
+  const cell=direct.getRange(n,3),data=JSON.parse(cell.getValue())
+  if(!((data.expires&&data.expires<=now)||(r.owner&&r.owner===data.owner)))return {denied:true}
+  if(action==='mark'){
+   cell.setValue(JSON.stringify({deleted:true,owner:data.owner,checksum:data.checksum,expires:now}))
+   return {asset:!!data.checksum}
+  }
+  if(!data.deleted)return {denied:true}
+  direct.deleteRow(n)
+  return {deleted:true}
+ }
+ if(action==='sweep'){
+  for(const [tab,cols] of [[random(),8],[reports(),7]]){
+   const entries=rows_(tab,cols)
+   for(let i=entries.length-1;i>=0;i--)if(entries[i][cols-1]&&Number(entries[i][cols-1])<=now)tab.deleteRow(i+2)
+  }
+  const due=[]
+  const entries=rows_(direct,3)
+  for(let i=entries.length-1;i>=0;i--){
+   let item
+   try{item=JSON.parse(entries[i][2])}catch{continue}
+   if(!item?.expires||item.expires>now)continue
+   if(item.checksum){
+    direct.getRange(i+2,3).setValue(JSON.stringify({deleted:true,expires:now,checksum:item.checksum}))
+    due.push(entries[i][0])
+   }else direct.deleteRow(i+2)
+  }
+  return {due}
+ }
+ if(action==='ticket'){
+  const tab=reports(),n=row_(tab,id)
+  if(!n||tab.getRange(n,7).getValue()<=now)return {missing:true}
+  return {reply:String(tab.getRange(n,6).getValue()).slice(0,1500)}
+ }
+ if(action==='contact'){
+  const tab=reports()
+  if(r.target){
+   const n=row_(direct,r.target)
+   if(!n)return {missing:true}
+   const cell=direct.getRange(n,3),data=JSON.parse(cell.getValue())
+   if(data.deleted)return {missing:true}
+   if(r.kind==='report'){data.hidden=true;cell.setValue(JSON.stringify(data))}
+  }
+  tab.appendRow([id,new Date(),r.kind,JSON.stringify({message:r.message,policy:r.policy}),r.target||'','',now+month])
+  return {sent:true}
+ }
+ const tab=random(),all=rows_(tab,8)
+ const own=all.filter(a=>a[2]===id&&a[7]>now)
+ if(action==='submit'){
+  const day=t=>Math.floor((Number(t)+32400000)/86400000)
+  if(own.filter(a=>day(a[1])===day(now)).length>=3)return {limit:true}
+  tab.appendRow([r.key,new Date(),id,'pending',JSON.stringify(r.letter),'','',now+month])
+  return {sent:true}
+ }
+ const index=key=>all.findIndex(a=>a[0]===key)
+ const set=(a,c,v)=>{tab.getRange(index(a[0])+2,c+1).setValue(v);a[c]=v}
+ if(action==='inbox'){
+  for(const a of own){
+   if(a[3]!=='approved'||a[5])continue
+   const pool=all.filter(b=>b[2]!==id&&b[3]==='approved'&&!b[5]&&b[7]>now)
+   if(!pool.length)break
+   const b=pool[Math.floor(Math.random()*pool.length)]
+   set(a,5,b[0]);set(b,5,a[0])
+  }
+  return {items:own.map(a=>{
+   const b=all[index(a[5])]
+   const visible=a[3]==='approved'&&b&&b[5]===a[0]&&b[3]==='approved'&&b[7]>now
+   return {key:a[0],status:a[3],reaction:a[6],created:Number(a[1]),
+    letter:visible?JSON.parse(b[4]):null,reacted:visible?b[6]:'',paired:!!a[5]}
+  })}
+ }
+ const a=own.find(item=>item[0]===r.key)
+ if(!a)return {missing:true}
+ if(action==='withdraw'){
+  set(a,4,'{}');set(a,3,'withdrawn');set(a,6,'')
+  return {sent:true}
+ }
+ const b=all[index(a[5])]
+ if(!b||b[5]!==a[0]||b[3]!=='approved'||a[3]!=='approved'||b[7]<=now)return {missing:true}
+ if(action==='react'){set(b,6,r.reaction);return {sent:true}}
+ if(action==='flag'){
+  const out=reports()
+  set(b,3,'reported')
+  out.appendRow([r.ticket,new Date(),'random',JSON.stringify({message:r.message}),b[0],'',now+month])
+  return {sent:true}
+ }
+ throw Error('unsupported')
 }
