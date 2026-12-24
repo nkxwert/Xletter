@@ -151,3 +151,21 @@
  #studio #back{width:24px}
  #actions{gap:4px}
 }
+
+/* Keep tools beside the paper on short landscape screens. */
+@media (min-width:540px) and (max-height:480px) and (orientation:landscape){
+ #studio{--side-tools:302px}
+ #studio #options{position:absolute;top:66px;left:0;width:var(--side-tools);padding:6px;height:auto;max-height:calc(100dvh - 68px)}
+ #studio #settings{padding:6px;max-height:calc(100dvh - 82px);overflow:auto}
+ #studio #settings[data-tab=design] #design{display:grid;grid-template-columns:1fr 1fr}
+ #studio #design button{padding:5px 10px}
+ #adjust input{width:73px}
+ #studio .ln-bar{left:6px;right:auto;transform:none;width:290px;gap:5px;padding:0 8px;overflow-x:auto;justify-content:flex-start}
+ #studio .ln-round{width:32px;height:32px}
+ #studio .ln-tool svg{width:25px;height:58px}
+ #studio .ln-tools,#studio .ln-group{gap:3px}
+ #studio .ln-colors{grid-template-columns:repeat(3,18px);gap:5px}
+ #studio .ln-color{width:18px;height:18px}
+ #studio .ln-pop-dock{left:10px;transform:none;max-height:calc(100dvh - 150px);overflow:auto}
+ #studio:not(:is([data-mode=received],[data-mode=read],[data-mode=sample])) #zoom{left:calc(var(--side-tools)/2)}
+}

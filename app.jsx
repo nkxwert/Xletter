@@ -49,7 +49,7 @@ themes().forEach(([name,c],i)=>{
 })
 decorate(0)
 const clamp=(a,b,c)=>Math.max(b,Math.min(a,c))
-let centerOffset=0
+let centerOffset=0,sideOffset=0
 function focusView(on){
  studio.classList.toggle('focused',on)
  $('#focusView').setAttribute('aria-pressed',String(on))
@@ -60,13 +60,15 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')focusView(false)})
 function render(){
  const w=view.clientWidth,h=view.clientHeight
  // Measure the clear space for fitting only. The drawing surface spans the screen.
- const top=$('nav').offsetHeight+(reading()?0:84)
+ const side=reading()?0:parseFloat(getComputedStyle(studio).getPropertyValue('--side-tools'))||0
+ sideOffset=side/2
+ const top=$('nav').offsetHeight+(reading()||side?0:84)
  const bottom=zoom.offsetTop-6
  centerOffset=(top+bottom-h)/2
- fit=Math.max(.05,Math.min((w-30)/W,Math.max(h*.35,bottom-top-24)/H))
+ fit=Math.max(.05,Math.min((w-side-30)/W,Math.max(h*.35,bottom-top-24)/H))
  const a=z*fit
  x=clamp(x,-W/2*a-w*.27,W/2*a+w*.27);y=clamp(y,-H/2*a-h*.27,H/2*a+h*.27)
- sheet.style.transform='translate('+x+'px,'+(y+centerOffset)+'px) scale('+a+')'
+ sheet.style.transform='translate('+(x+sideOffset)+'px,'+(y+centerOffset)+'px) scale('+a+')'
  zoom.children[1].textContent=Math.round(z*100)+'%'
 }
 function reset(){x=y=0;z=1;render()}
@@ -81,12 +83,12 @@ const resizeObserver=new ResizeObserver(()=>{if(!studio.hidden)render()})
 for(const item of [view,$('nav'),zoom])resizeObserver.observe(item)
 view.addEventListener('wheel',e=>{
  e.preventDefault();let r=view.getBoundingClientRect()
- magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2-centerOffset)
+ magnify(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2-sideOffset,e.clientY-r.top-r.height/2-centerOffset)
 },{passive:false})
 let points=new Map(),drag=false
 function metric(){
  let [a,b=a]=points.values(),r=view.getBoundingClientRect()
- return [(a.clientX+b.clientX)/2-r.left-r.width/2,(a.clientY+b.clientY)/2-r.top-r.height/2-centerOffset,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)]
+ return [(a.clientX+b.clientX)/2-r.left-r.width/2-sideOffset,(a.clientY+b.clientY)/2-r.top-r.height/2-centerOffset,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)]
 }
 document.addEventListener('pointerdown',e=>{
  if(!view.contains(e.target))return
@@ -123,8 +125,16 @@ function setMode(m){
  render()
 }
 for(const b of studio.querySelectorAll('button[data-mode]'))b.onclick=()=>setMode(b.dataset.mode)
-function home(){studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
-window.start=()=>{document.querySelector('#scene').hidden=true;studio.hidden=false;setMode('pen');reset();reveal()}
+function route(hash){
+ history.replaceState(null,'',location.pathname+location.search+hash)
+}
+// A different letter in this tab must get a fresh editor and stroke history.
+window.addEventListener('hashchange',()=>{
+ studio.hidden=true
+ location.reload()
+})
+function home(){route('');studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
+window.start=()=>{route('#write');document.querySelector('#scene').hidden=true;studio.hidden=false;setMode('pen');reset();reveal()}
 let requestId=0
 async function fetchSample(){
  // Replace this mock with the Apps Script request once the backend is connected.
@@ -133,6 +143,7 @@ async function fetchSample(){
 }
 $('#cancel').onclick=()=>{requestId++;studio.querySelector('nav').inert=false;$('#loading').hidden=true;home()}
 window.sample=async()=>{
+ route('#sample')
  const id=++requestId
  studio.hidden=false
  document.querySelector('#scene').hidden=true
@@ -155,14 +166,14 @@ window.sample=async()=>{
 }
 const sampleText='To. 나의 소중한 친구에게\n\n메리 크리스마스!\n\n올해 첫눈이 오던 날,\n같이 눈사람을 만들던 때가 생각났어.\n네가 둘러 준 빨간 목도리 기억나?\n\n올겨울에도 우리 꼭 만나자.\n따뜻한 연말 보내!\n\n                                 유진이가'
 $('#back').onclick=()=>{
- if(mode==='received'){location.replace('/');location.reload();return}
+ if(mode==='received'){route('');location.reload();return}
  if(mode==='read'){resume();return}
  if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme)}
  home()
 }
 $('#next').onclick=()=>{
  if(mode==='sample'){dimensions(...savedSize);decorate(savedTheme);window.start();return}
- if(mode==='received'){location.replace('/#write');location.reload();return}
+ if(mode==='received'){route('#write');location.reload();return}
  if(reading()){resume();return}
  last=mode;camera={x,y,z};setMode('read');reset();unseal()
 }
@@ -348,7 +359,7 @@ async function receive(id){
  const current=++requestId
  studio.hidden=false;$('#loading').hidden=false
  document.querySelector('#scene').hidden=true
- $('#cancel').onclick=()=>location.assign('/')
+ $('#cancel').onclick=()=>{route('');location.reload()}
  try{
   if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('MISSING')
   const data=await requestLetter(id)
