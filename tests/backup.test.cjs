@@ -96,3 +96,11 @@ test('letter date crosses the Korean midnight boundary',()=>{
  assert.equal(day(Date.parse('2026-12-24T14:59:59Z')),'2026-12-24')
  assert.equal(day(Date.parse('2026-12-24T15:00:00Z')),'2026-12-25')
 })
+test('restore follows the chosen Drive, verification checks all mirrored copies',async()=>{
+ const {run,drives,list}=setup()
+ await run('snapshot','',1000,false,{...defaults,mirror:true})
+ drives.A.get(list[0].id)[20]^=1
+ const primary={...defaults,primary:'B'}
+ assert.equal(await run('drill',list[0].id,2000,false,primary),2)
+ await assert.rejects(run('verify',list[0].id,2000,false,primary),/HASH/)
+})

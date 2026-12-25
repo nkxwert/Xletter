@@ -32,10 +32,19 @@ async function update(root,b){
  return root.firestore.runTransaction(async tx=>{
   const state=(await tx.get(root)).data()||{},s=state.settings||defaults
   const audit={time:now,action:b.action}
-  if(b.action==='settings'){
+  if(b.action==='cancelJob'){
+   if(!state.job||state.job.attempt!==0||state.job.time!==b.time)throw Error('BUSY')
+   audit.target=state.job.id
+   tx.update(root,{job:null})
+  }else if(b.action==='settings'){
    const value=settings(b.value)
    if(state.job)throw Error('BUSY')
-   if(value.primary!==s.primary&&!state.capacity?.[value.primary]?.verified)throw Error('VERIFY')
+   const ready=n=>{
+    const q=state.capacity?.[n]
+    return q?.verified&&Number.isFinite(q.time)&&q.time>now-86400000&&q.used<q.limit
+   }
+   if((value.primary!==s.primary||value.automatic&&!s.automatic)&&!ready(value.primary))throw Error('VERIFY')
+   if(value.mirror&&!s.mirror&&(!ready('A')||!ready('B')))throw Error('VERIFY')
    tx.set(root,{settings:value,next:value.automatic?slot(value,now):0},{merge:true})
    audit.value=value
   }else{

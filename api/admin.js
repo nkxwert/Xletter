@@ -4,8 +4,9 @@ const {store}=require('../server/storage')
 const origin='https://xletter.kro.kr',callback=origin+'/api/admin?action=callback'
 const nonce=()=>randomBytes(32).toString('base64url')
 const hash=v=>createHash('sha256').update(v).digest('hex')
-const cookie=(v,age)=>'__Host-xadmin='+v+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age
-module.exports=async function(req,res){
+const cookie=(v,age,name='xadmin')=>'__Host-'+name+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age
+function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2Client){
+ return async function(req,res){
  res.setHeader('Cache-Control','private,no-store')
  res.setHeader('Referrer-Policy','no-referrer')
  const send=(n,data)=>res.status(n).json(data)
@@ -18,26 +19,29 @@ module.exports=async function(req,res){
  if(post?(req.headers.origin!==origin||req.headers['x-admin']!=='1'||req.headers['content-type']!=='application/json'||JSON.stringify(b).length>10000):
  (req.method!=='GET'||!['login','callback','status'].includes(action)))return deny()
  try{
-  const root=control(),now=Date.now()
+  const root=getRoot(),now=Date.now()
   if(!post&&['login','callback'].includes(action)){
-   const {OAuth2Client}=require('google-auth-library')
+   const OAuth2Client=oauth()
    const client=new OAuth2Client(env.ADMIN_GOOGLE_ID,env.ADMIN_GOOGLE_SECRET,callback)
    if(action==='login'){
-    const state=nonce()
-    res.setHeader('Set-Cookie',cookie(state,300))
-    return res.redirect(302,client.generateAuthUrl({scope:['openid','email'],state,prompt:'select_account'}))
+    const state=nonce(),verifier=nonce()
+    res.setHeader('Set-Cookie',cookie(state+'.'+verifier,300,'xlogin'))
+    return res.redirect(302,client.generateAuthUrl({scope:['openid','email'],state,prompt:'select_account',
+     code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')}))
    }
-   if(!req.query.state||req.query.state!==req.cookies?.['__Host-xadmin']||typeof req.query.code!=='string')return deny()
-   const {tokens}=await client.getToken(req.query.code)
+   const [state,codeVerifier]=(req.cookies?.['__Host-xlogin']||'').split('.')
+   res.setHeader('Set-Cookie',cookie('',0,'xlogin'))
+   if(!state||state!==req.query.state||!codeVerifier||typeof req.query.code!=='string')return deny()
+   const {tokens}=await client.getToken({code:req.query.code,codeVerifier})
    const info=(await client.verifyIdToken({idToken:tokens.id_token,audience:env.ADMIN_GOOGLE_ID})).getPayload()
-   if(!info.email_verified||info.email!==env.ADMIN_EMAIL||info.sub!==env.ADMIN_SUB)return deny()
+   if(info.email_verified!==true||info.email!==env.ADMIN_EMAIL||info.sub!==env.ADMIN_SUB)return deny()
    const sid=nonce()
    await root.collection('sessions').doc(hash(sid)).create({expires:new Date(now+300000),sub:info.sub,verified:0})
-   res.setHeader('Set-Cookie',cookie(sid,300))
+   res.setHeader('Set-Cookie',[cookie('',0,'xlogin'),cookie(sid,300)])
    return res.redirect(303,'/admin')
   }
   const sid=req.cookies?.['__Host-xadmin']
-  if(!sid)return send(401,{error:'LOGIN'})
+  if(!sid||!/^[-_a-zA-Z0-9]{43}$/.test(sid))return send(401,{error:'LOGIN'})
   const ref=root.collection('sessions').doc(hash(sid)),session=(await ref.get()).data()
   if(!session||session.sub!==env.ADMIN_SUB||session.expires.toMillis()<=now)return send(401,{error:'LOGIN'})
   if(action==='logout'){
@@ -51,7 +55,8 @@ module.exports=async function(req,res){
    const counter=Math.floor(now/30000)+delta,newId=nonce()
    const ok=await root.firestore.runTransaction(async tx=>{
     const guard=root.collection('auth').doc('limit'),last=(await tx.get(guard)).data()||{}
-    if(!(await tx.get(ref)).exists||last.until>now&&last.count>=5)return false
+    const current=(await tx.get(ref)).data()
+    if(!current||current.sub!==env.ADMIN_SUB||current.expires.toMillis()<=Date.now()||last.until>now&&last.count>=5)return false
     const pass=delta!==null&&counter>(last.counter||0)
     tx.set(guard,{counter:pass?counter:last.counter||0,count:pass?0:last.until>now?last.count+1:1,until:last.until>now?last.until:now+300000})
     tx.create(root.collection('audit').doc(),{action:pass?'login':'denied',time:now})
@@ -68,14 +73,17 @@ module.exports=async function(req,res){
   if(!session.verified||post&&now-session.verified>300000)return deny('OTP')
   if(!post){
    const [state,archives,audit]=await Promise.all([root.get(),rows(root,'archives'),rows(root,'audit')])
-   return send(200,{settings:defaults,...state.data(),archives,audit})
+   const data=state.data()||{}
+   const {job,...safe}=data
+   const pending=job?{type:job.type,time:job.time,progress:job.progress,attempt:job.attempt}:null
+   return send(200,{settings:defaults,...safe,job:pending,archives,audit,scriptConfigured:!!(env.ADMIN_SCRIPT_SECRET&&env.APPS_SCRIPT_SECRET&&env.APPS_SCRIPT_URL),expires:session.expires.toMillis()})
   }
   if(['inbox','review'].includes(action)){
    if(!env.ADMIN_SCRIPT_SECRET)return send(503,{error:'SCRIPT'})
    const id=action==='review'?b.id:'0'.repeat(64)
    if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))return deny()
    if(action==='review'&&!['approve','revoke','reply','dismiss','hide'].includes(b.decision))return deny()
-   await root.collection('audit').add({time:now,action,target:id,decision:String(b.decision||'').slice(0,16)})
+   await root.collection('audit').add({time:now,action,target:id,decision:action==='review'?b.decision:''})
    const value=await store().operation(action==='review'?'adminReview':'adminList',id,{admin:env.ADMIN_SCRIPT_SECRET,decision:b.decision,reply:b.reply})
    return send(200,value)
   }
@@ -83,3 +91,6 @@ module.exports=async function(req,res){
   return send(200,{ok:true})
  }catch(e){return send(400,{error:['BUSY','VERIFY','INVALID'].includes(e.message)?e.message:'FAILED'})}
 }
+}
+module.exports=handler()
+module.exports.handler=handler

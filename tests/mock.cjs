@@ -3,6 +3,10 @@ const vm=require('node:vm'),fs=require('node:fs')
 const {handler}=require('../api/letters')
 const {store}=require('../server/storage')
 delete process.env.DISCORD_WEBHOOK_URL
+delete process.env.CONTROL_SERVICE_ACCOUNT_JSON
+delete process.env.TURNSTILE_SITE_KEY
+delete process.env.TURNSTILE_SECRET_KEY
+delete process.env.VERCEL_ENV
 const rows=[],assets=new Map()
 const random=[],reports=[]
 function tab(data,id){

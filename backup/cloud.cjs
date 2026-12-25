@@ -10,16 +10,25 @@ function source(){
  const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(env.BOOK_ID)
  return {
   async asset(id){return (await assets.doc(id).get()).data()?.bytes},
-  async rows(){
+  async check(){
+   await this.rows(true)
+   await assets.doc('xletter-connection-check').get()
+  },
+  async rows(headersOnly=false){
    const params=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(rowData(values(effectiveValue,userEnteredValue))))'})
-   for(const [i,name] of tables.entries())params.append('ranges',name+'!A1:'+(i?'H':'C'))
+   for(const [i,name] of tables.entries())params.append('ranges',name+'!A1:'+(i?'H':'C')+(headersOnly?'1':''))
    const {data}=await auth.request({url:url+'?'+params})
    const result={}
    for(const [i,name] of tables.entries()){
     const sheet=data.sheets.find(s=>s.properties.title===name)
     if(!sheet||String(sheet.properties.sheetId??0)!==env[['XLETTER_SHEET_ID','Reports_ID','RandomLetters_ID'][i]])throw Error('SHEET')
     const [header,...rows]=sheet.data[0].rowData
-    if(header.values[0].effectiveValue.stringValue!==(i===1?'Ticket':'ID'))throw Error('SHEET')
+    const expected=[
+     ['ID','Created at','Letter JSON'],
+     ['Ticket','Created','Category','Details JSON','Target','Reply','Expires','Removal approval'],
+     ['ID','Created','Browser','Status','Letter JSON','Partner','Reaction','Expires']
+    ][i]
+    if(expected.some((v,n)=>header.values[n]?.effectiveValue?.stringValue!==v))throw Error('SHEET')
     result[name]=rows.map(({values})=>Array.from({length:i?8:3},(_,n)=>{
      if(values?.[n]?.userEnteredValue?.formulaValue)throw Error('FORMULA')
      const v=values?.[n]?.effectiveValue

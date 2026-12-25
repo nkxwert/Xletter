@@ -29,7 +29,7 @@ function safeToTrash(list,a){
  return !a.protected&&!a.trashed&&!list.some(x=>!x.trashed&&x.parent===a.id)&&
  a.locations.every(name=>list.some(x=>x.locations.includes(name)&&!x.parent&&!x.trashed&&x.time>a.time))
 }
-async function execute({job,s,list,getDrive,source,key,save,progress,now=Date.now()}){
+async function execute({job,s,list,getDrive,source,key,save,progress,guard=async()=>{},now=Date.now()}){
  const primary=s.primary,secondary=other(primary)
  const active=list.filter(a=>!a.trashed).sort((a,b)=>b.time-a.time)
  const target=active.find(a=>a.id===job.target)
@@ -51,6 +51,7 @@ async function execute({job,s,list,getDrive,source,key,save,progress,now=Date.no
    const drive=await getDrive(name)
    const replacement=list.find(x=>!x.trashed&&x.time>a.time&&!x.parent&&x.locations.includes(name))
    await load(list,replacement,drive,key)
+   await guard()
    await drive.trash(a.id)
   }
   a.trashed=true
@@ -99,7 +100,11 @@ async function execute({job,s,list,getDrive,source,key,save,progress,now=Date.no
  if(job.type==='copy')return copy(target)
  if(job.type==='trash')return trash(target)
  if(!['drill','verify'].includes(job.type))throw Error('INVALID')
- const data=await load(list,target,await getDrive(target.locations[0]),key)
+ const preferred=target.locations.includes(primary)?primary:target.locations[0]
+ const data=await load(list,target,await getDrive(preferred),key)
+ if(job.type==='verify'){
+  for(const location of target.locations)if(location!==preferred)await load(list,target,await getDrive(location),key)
+ }
  await progress(80)
  if(job.type==='drill')return recover(data,await source().rows()).Xletter.length
  return data.Xletter.length

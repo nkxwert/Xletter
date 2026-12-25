@@ -24,7 +24,7 @@ function doPost(e){
   const props=PropertiesService.getScriptProperties()
   const body=JSON.parse(e.postData.contents)
   const {secret,id,action,record}=body
-  const ops=['adminList','adminReview','schedule','manage','cancelDelete','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
+  const ops=['adminHealth','adminList','adminReview','schedule','manage','cancelDelete','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
   const keys=action!=='get'?['secret','id','action','record']:['secret','id','action']
   if(!['get','put',...ops].includes(action)||typeof id!=='string'||
      Object.keys(body).some(key=>!keys.includes(key)))return send({ok:false})
@@ -119,10 +119,11 @@ function community_(book,props,direct,action,id,r){
  const random=()=>extra_(book,props,'RandomLetters')
  const reports=()=>extra_(book,props,'Reports')
  const hold=10*86400000
- if(action==='adminList'||action==='adminReview'){
+ if(action==='adminHealth'||action==='adminList'||action==='adminReview'){
   if(!r.admin||r.admin!==props.getProperty('ADMIN_SCRIPT_SECRET'))throw Error('denied')
   const tab=reports()
   if(tab.getRange(1,8).getValue()!=='Removal approval')throw Error('setupCommunity')
+  if(action==='adminHealth')return {ready:true}
   if(action==='adminList'){
    const open=rows_(tab,8).filter(a=>a[6]>now)
    return {total:direct.getLastRow()-1,count:open.length,items:open.reverse().map(a=>({
