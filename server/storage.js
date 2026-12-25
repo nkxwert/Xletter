@@ -93,10 +93,11 @@ function store(sheetRequest=sheet,collection=assets){
     }
    }
   },
-  async read(id){
+  async read(id,onDate){
    const row=await sheetRequest('get',id)
    if(row?.letterId&&row.letterId!==id)throw new StorageError('SHEETS_ROW')
    if(!row||row.hidden||row.deleteAt||row.deleted||!activeRetention(row))return null
+   if(Number.isSafeInteger(row.createdAt)&&row.createdAt>0)onDate?.(row.createdAt)
    if(!row.checksum)return {...row.meta,strokes:[],image:''}
    const data=(await collection().doc(id).get()).data()
    if(!data||digest(data.bytes)!==row.checksum)throw Error('Incomplete letter')

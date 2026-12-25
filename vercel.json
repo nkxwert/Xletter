@@ -34,5 +34,15 @@
       "path": "/api/cleanup",
       "schedule": "15 18 * * *"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/backups",
+      "destination": "/admin.html"
+    }
   ]
 }

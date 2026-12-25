@@ -18,7 +18,14 @@ with sync_playwright() as p:
  t.screenshot(path='/tmp/menu-x.png')
  t.tap('#report');t.wait_for_selector('.postOffice');t.tap('.postOffice .close')
  t.tap('[aria-label=확대]');t.tap('#menuToggle')
- with t.expect_download() as d:t.tap('#savePng')
+ assert t.is_visible('#letterDate')
+ t.tap('#savePng')
+ with t.expect_download() as d:t.tap('#withBackground')
+ from PIL import Image
+ assert Image.open(d.value.path()).size==(1588,2068)
+ t.tap('#menuToggle');t.tap('#savePng')
+ with t.expect_download() as d:t.tap('#onlyPaper')
+ assert Image.open(d.value.path()).size==(1280,1760)
  d.value.save_as('/tmp/xletter-output.png')
  assert d.value.suggested_filename=='Xletter.png'
  t.tap('#menuToggle');t.tap('#goHome');t.wait_for_selector('#hero')

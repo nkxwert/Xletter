@@ -1,3 +1,6 @@
+import letterDay from './lib/letterDay.cjs'
+import {derive,sealLetter,unsealLetter} from './lib/privateLetter'
+import validLetter from './lib/validate.cjs'
 import {letterRequest} from './lib/letterRequest'
 import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
@@ -50,11 +53,12 @@ studio.innerHTML=`
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
-<div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div><div id="eraserRing" hidden aria-hidden="true"></div></article></div>
+<div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div><time hidden id="letterDate"></time><div id="eraserRing" hidden aria-hidden="true"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button><button id="clearLetter" aria-label="편지 초기화">초기화</button></div>
 <dialog id="draftDialog" aria-labelledby="draftTitle"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
 <small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
 <button class="red" id="continueDraft"></button><button id="discardDraft">임시 편지 삭제</button></dialog>
+<dialog id="pngChoice"><button class="close" aria-label="닫기">×</button><h2>PNG 저장</h2><button class="red" id="withBackground">배경 포함 저장</button><button id="onlyPaper">편지만 저장</button></dialog>
 <dialog id="sharing" aria-label="편지 공유"><button class="close" aria-label="닫기">×</button><h2>편지 공유</h2><div id="status" role="status"></div><div id="captcha" hidden></div>
 <div id="packing" hidden aria-hidden="true">
  <div class="parcel"><span class="note">♥</span><span class="pocket"></span><span class="flap"></span><span class="wax">
@@ -67,6 +71,8 @@ studio.innerHTML=`
 <label for="expiry">편지 링크 유효기간</label>
 <select id="expiry"><option value="1440">1일</option><option value="10080">7일</option><option value="43200">30일</option><option value="129600" selected>90일 (기본)</option><option value="525600">1년</option><option value="custom">직접 입력</option><option value="never">무제한</option></select>
 <div id="duration" hidden><input type="number" min="1" step="1" required id="amount" value="14" aria-label="기간" inputmode="numeric"><select id="unit" aria-label="기간 단위"><option value="1">분</option><option value="60">시간</option><option value="1440" selected>일</option></select></div>
+<label id="secureOption"><input type="checkbox" id="secure"> 종단 간 암호화</label>
+<small id="secureHelp" hidden>공유 링크에 복호화 키가 포함돼요. 링크를 가진 사람은 누구나 읽을 수 있고, 잃어버리면 운영자도 내용을 복구할 수 없어요. 임시저장은 기기에 평문으로 남아요.</small>
 </form>
 <div id="retentionNotice" role="note" aria-live="polite" hidden>${retentionNotice}</div>
 <div id="sendNotice" hidden>편지를 보내면 <button id="terms">이용약관</button>에 동의합니다.<br><span id="lifetime"></span> <button id="privacy">개인정보 안내</button></div>
@@ -159,10 +165,24 @@ function release(e){points.delete(e.pointerId);if(points.size<2)delete view.data
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
 let camera,received=null
 const reading=()=>mode==='received'||mode==='read'||mode==='sample'
+function displayDate(m){
+ const t=$('#letterDate')
+ const ms=m==='received'?received?.createdAt:m==='read'?Date.now():0
+ t.hidden=!ms
+ if(!ms)return
+ const day=letterDay(ms)
+ t.dateTime=day
+ t.textContent=day.replaceAll('-','. ')+'.'
+ t.style.fontSize=clamp(Math.round(Math.min(W,H)*.022),11,14)+'px'
+ t.style.color=['#78573c','#425f7b','#503c34','#726754'][theme]
+ // Avoid writing over pen marks on older letters.
+ const marks=m==='received'?received.strokes:strokes
+ if(marks.some(s=>s.points.some(([x,y])=>x<158+s.size&&y>H-23-s.size)))t.hidden=true
+}
 function setMode(m){
  finishOpening()
  focusView(false)
- mode=m;studio.dataset.mode=m
+ mode=m;studio.dataset.mode=m;displayDate(m)
  $('#viewport').setAttribute('aria-label',reading()?'편지 읽기':'편지 편집')
  $('#viewport').tabIndex=0
  $('#modes').hidden=reading();$('#heading').hidden=!reading()
@@ -209,10 +229,19 @@ $('#reader').onfocusout=e=>{if(e.relatedTarget&&!$('#reader').contains(e.related
 $('#reader').onkeydown=e=>{if(e.key==='Escape'){toggleMenu(false);$('#menuToggle').focus()}}
 $('#goHome').onclick=()=>$('#back').click()
 $('#writeNew').onclick=()=>$('#next').click()
-$('#savePng').onclick=async()=>{
+$('#pngChoice .close').onclick=()=>$('#pngChoice').close()
+$('#savePng').onclick=()=>$('#pngChoice').showModal()
+$('#onlyPaper').onclick=()=>download(false)
+$('#withBackground').onclick=()=>download(true)
+async function download(withBackground){
+ $('#pngChoice').close()
  const button=$('#savePng')
  button.disabled=true
- try{await savePng(sheet,mode==='sample')}
+ try{
+  const choice=Array.from(choices.children).findIndex(el=>el.classList.contains('chosen'))
+  const bg=choice===5?'photo':choice===4?$('#solid').value:Math.max(0,choice)
+  await savePng(sheet,mode==='sample',withBackground?{bg,photo:$('#photoLayer'),snow:!snowfall.hidden,adjust:[scale,left,top].map(e=>Number(e.value))}:null)
+ }
  catch{warn('PNG를 저장하지 못했어요. 브라우저에서 다시 시도해 주세요.')}
  finally{button.disabled=false}
 }
@@ -446,12 +475,14 @@ function snapshot(){
  return {text:input.value,w:W,h:H,theme,font:font.value,size:Number(size.value),ink:ink.value,
   bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
 }
-async function requestLetter(id,body,captcha,minutes){
+async function requestLetter(id,body,captcha,minutes,sealedId,onHeaders){
  return letterRequest('/api/letters',{
-  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v2','x-letter-minutes':minutes}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
- },id?30000:55000)
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v2','x-letter-minutes':minutes}:{}),...(sealedId?{'x-sealed-id':sealedId}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
+ },id?30000:55000,onHeaders)
 }
 const errors={
+ UNSUPPORTED:'이 브라우저에서는 암호화 편지를 지원하지 않아요. 최신 브라우저에서 열어 주세요.',
+ MAINTENANCE:'지금은 점검 중이에요. 임시저장한 뒤 나중에 보내 주세요.',
  STORAGE:'편지 저장소에서 처리 결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요. (STORAGE)',
  SHEETS:'Google Sheets 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요. (SHEETS)',
  SHEETS_ACCESS:'Google 저장소 접근 권한을 확인해 주세요. (SHEETS_ACCESS)',
@@ -511,6 +542,7 @@ function showPeriod(){
   expiryForm.checkValidity()?'편지와 사진은 '+label+' 동안 공유돼요.':'기간을 1~'+amount.max+' 사이의 정수로 입력하세요.'
 }
 expiryForm.oninput=expiryForm.onchange=showPeriod
+$('#secure').onchange=()=>$('#secureHelp').hidden=!$('#secure').checked
 $('#share').onclick=()=>{
  if(pending)return
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
@@ -530,21 +562,23 @@ async function sendLetter(){
  expiryForm.hidden=$('#confirmSend').hidden=$('#retry').hidden=true
  pending=true
  try{
-  const body=JSON.stringify(snapshot())
-  if(lastSaved?.body!==body||lastSaved.minutes!==minutes||lastSaved.expires&&lastSaved.expires<=Date.now()){
+  const data=snapshot(),body=JSON.stringify(data),secure=$('#secure').checked
+  if(lastSaved?.body!==body||lastSaved.secure!==secure||lastSaved.minutes!==minutes||lastSaved.expires&&lastSaved.expires<=Date.now()){
    const token=await challenge(sharing,$('#captcha'),status)
    if(!sharing.open)return
    status.textContent='편지를 포장하는 중...'
    packing.hidden=false
    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1320
+   const sealed=secure?await sealLetter(data):null
    const [{id,manage,expires}]=await Promise.all([
-    requestLetter(null,body,token,minutes),new Promise(done=>setTimeout(done,duration))
+    requestLetter(null,sealed?.body||body,token,minutes,sealed?.id),new Promise(done=>setTimeout(done,duration))
    ])
    if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('RESPONSE')
-   lastSaved={body,id,manage,minutes,expires}
+   if(sealed&&id!==sealed.id)throw Error('RESPONSE')
+   lastSaved={body,id,manage,minutes,expires,secure,read:sealed?.secret||id}
   }
   sendNotice.hidden=true
-  link.value=linkOrigin+'/#l/'+lastSaved.id
+  link.value=linkOrigin+'/#l/'+lastSaved.read
   if(lastSaved.manage){
    owner.hidden=false
    const box=$('#saveOwner')
@@ -553,7 +587,7 @@ async function sendLetter(){
    owner.querySelector('input').value=linkOrigin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
   }
   copy.hidden=link.hidden=false
-  if(document.querySelector('meta[name="kakao-js-key"]')){
+  if(!secure&&document.querySelector('meta[name="kakao-js-key"]')){
    $('#kakaoShare').href='/kakao.html#l/'+lastSaved.id
    $('#kakaoShare').hidden=false
   }
@@ -701,7 +735,6 @@ async function applyLetter(data){
     el.value=[data.font,data.size,data.ink][i]
     el.dispatchEvent(new Event('restored'))
    })
-   if(typeof data.bg==='string'&&data.bg!=='photo')$('#solid').value=data.bg
   }
   Object.assign(input.style,{fontFamily:data.font,fontSize:data.size+'px',color:data.ink})
   if(data.bg==='photo'){
@@ -710,7 +743,7 @@ async function applyLetter(data){
    photoSrc=photoCache=data.image
    ;[scale,left,top].forEach((el,i)=>el.value=data.adjust[i])
    choose(photo,'#101727')
-  }else if(typeof data.bg==='string'&&/^#[a-f0-9]{6}$/i.test(data.bg))choose($('#solid'),data.bg)
+  }else if(typeof data.bg==='string'&&/^#[a-f0-9]{6}$/i.test(data.bg)){$('#solid').value=data.bg;choose($('#solid'),data.bg);adjust()}
   else choices.children[data.bg].click()
   $('#motion input').checked=data.snow&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   snowToggle()
@@ -722,8 +755,13 @@ async function receive(id){
  document.querySelector('#scene').hidden=true
  $('#cancel').onclick=()=>{route('');location.reload()}
  try{
-  if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('MISSING')
-  const data=await requestLetter(id)
+  const access=id.length===22?await derive(id):null
+  if(!access&&!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('MISSING')
+  let createdAt
+  const raw=await requestLetter(access?.id||id,undefined,undefined,undefined,undefined,h=>{createdAt=Number(h.get('X-Letter-Created'))})
+  const data=access?await unsealLetter(raw,access.key):raw
+  if(!validLetter(data))throw Error('MISSING')
+  if(createdAt>0&&createdAt<=Date.now()+86400000)data.createdAt=createdAt
   if(current!==requestId)return
   received=data
   await applyLetter(data)

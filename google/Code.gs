@@ -24,7 +24,7 @@ function doPost(e){
   const props=PropertiesService.getScriptProperties()
   const body=JSON.parse(e.postData.contents)
   const {secret,id,action,record}=body
-  const ops=['schedule','manage','cancelDelete','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
+  const ops=['adminList','adminReview','schedule','manage','cancelDelete','erase','sweep','contact','ticket','submit','inbox','flag','react','withdraw']
   const keys=action!=='get'?['secret','id','action','record']:['secret','id','action']
   if(!['get','put',...ops].includes(action)||typeof id!=='string'||
      Object.keys(body).some(key=>!keys.includes(key)))return send({ok:false})
@@ -64,8 +64,12 @@ function doPost(e){
    for(let attempt=0;attempt<2;attempt++){
     const n=row_(sheet,id)
     if(!n)return send({ok:true,record:null})
-    const [storedId,,json]=sheet.getRange(n,1,1,3).getValues()[0]
-    if(storedId===id)return send({ok:true,record:JSON.parse(json)})
+    const [storedId,created,json]=sheet.getRange(n,1,1,3).getValues()[0]
+    if(storedId===id){
+     const value=JSON.parse(json)
+     if(!value.createdAt&&created instanceof Date)value.createdAt=created.getTime()
+     return send({ok:true,record:value})
+    }
    }
    return send({ok:false})
   }
@@ -115,6 +119,34 @@ function community_(book,props,direct,action,id,r){
  const random=()=>extra_(book,props,'RandomLetters')
  const reports=()=>extra_(book,props,'Reports')
  const hold=10*86400000
+ if(action==='adminList'||action==='adminReview'){
+  if(!r.admin||r.admin!==props.getProperty('ADMIN_SCRIPT_SECRET'))throw Error('denied')
+  const tab=reports()
+  if(tab.getRange(1,8).getValue()!=='Removal approval')throw Error('setupCommunity')
+  if(action==='adminList'){
+   const open=rows_(tab,8).filter(a=>a[6]>now)
+   return {total:direct.getLastRow()-1,count:open.length,items:open.reverse().map(a=>({
+    id:a[0],time:Number(a[1]),kind:a[2],message:String(JSON.parse(a[3]).message||'').slice(0,500),
+    reply:String(a[5]).slice(0,1500),approved:a[7]==='approved'
+   }))}
+  }
+  const n=row_(tab,id)
+  if(!n||tab.getRange(n,7).getValue()<=now)throw Error('missing')
+  const kind=tab.getRange(n,3).getValue()
+  if(r.decision==='reply'&&typeof r.reply==='string'&&r.reply.trim()&&r.reply.length<=1500&&!/^[\s]*[=+@-]/.test(r.reply)){
+   tab.getRange(n,6).setValue(r.reply)
+  }else if(kind==='removal'&&['approve','revoke'].includes(r.decision)){
+   tab.getRange(n,8).setValue(r.decision==='approve'?'approved':'')
+  }else if(kind==='report'&&['hide','dismiss'].includes(r.decision)){
+   const target=tab.getRange(n,5).getValue(),index=row_(direct,target)
+   if(!index)throw Error('missing')
+   const cell=direct.getRange(index,3),data=JSON.parse(cell.getValue())
+   if(data.deleted||data.letterId&&data.letterId!==target)throw Error('missing')
+   data.hidden=r.decision==='hide'
+   cell.setValue(JSON.stringify(data))
+  }else throw Error('decision')
+  return {ok:true}
+ }
  if(['schedule','manage','cancelDelete','erase'].includes(action)){
   const n=row_(direct,id)
   if(!n)return {missing:true}

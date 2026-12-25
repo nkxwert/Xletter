@@ -4,6 +4,8 @@
     "@vercel/speed-insights": "^2.1.1",
     "esbuild": "^0.28.2",
     "firebase-admin": "^14.7.0",
+    "google-auth-library": "11.4.1",
+    "otpauth": "9.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

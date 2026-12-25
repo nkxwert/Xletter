@@ -11,7 +11,7 @@ require('node:http').createServer(async(req,res)=>{
   res.json=data=>res.end(JSON.stringify(data))
   return api(req,res)
  }
- const file=u.pathname==='/'?'index.html':u.pathname.slice(1)
+ const file=['/admin','/admin/backups'].includes(u.pathname)?'admin.html':u.pathname==='/'?'index.html':u.pathname.slice(1)
  if(!/^[a-z0-9.-]+$/i.test(file)||!fs.existsSync('web/'+file)){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'application/javascript','webp':'image/webp','woff2':'font/woff2','png':'image/png'})[file.split('.').pop()]||'application/octet-stream')
  fs.createReadStream('web/'+file).pipe(res)

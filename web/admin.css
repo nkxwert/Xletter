@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;color:#203d36;background:#f6f5ef;font:15px/1.55 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+#admin{max-width:960px;margin:auto;padding:22px clamp(16px,4vw,44px) 80px}
+header,nav,.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+strong{font:italic bold 30px Georgia;color:#8d242a}
+small,p{color:#586c65}
+small{display:block;font-size:13px}
+h1,h2,p{margin:0 0 12px}
+h1{font:700 28px/1.4 Georgia,serif}
+h2{font-size:18px}
+button,input,select,textarea,.login{font:inherit;color:inherit;background:#fff;border:1px solid #ccd6cc;border-radius:10px;min-height:44px;padding:9px 13px;max-width:100%}
+button,.login{cursor:pointer;font-size:14px;font-weight:600;text-decoration:none}
+button:disabled{opacity:.55;cursor:wait}
+button:hover,.login:hover{box-shadow:0 2px 6px #133a3026}
+button.on,.login{color:white;background:#184a3f;border-color:#184a3f}
+nav{margin:22px 0;gap:3px;border-bottom:1px solid #dadace}
+nav button{border:0;background:none;padding:10px}
+section,details{background:white;border-radius:17px;border:1px solid #e4e4da;padding:19px;margin-bottom:14px}
+.hero{background:#143f36;color:#fff;border:none;padding:25px}
+.hero small,.hero p{color:#c1dbd2}
+.hero button{background:#ffedc6;color:#523915;border:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+input[type=checkbox]{width:21px;accent-color:#174537}
+input[type=number]{width:96px}
+textarea,progress{width:100%;accent-color:#216453}
+progress{height:12px;margin:10px 0}
+summary{cursor:pointer;font-weight:650;padding:5px 0}
+article{border-top:1px solid #e4e4da;padding:14px 0}
+article p{white-space:pre-wrap}
+.actions{gap:6px;margin-top:12px}
+.actions button{padding:8px 11px}
+.warn{color:#9a2e32}
+aside{background:#fff1d1;color:#674211;border-radius:9px;padding:10px 14px;margin:10px 0}
+[role=status]{position:sticky;top:10px;background:#fce5de;color:#842723;box-shadow:0 3px 20px #0001;z-index:1}
+.login{display:inline-block;margin:10px 0}
+a{color:#165945}

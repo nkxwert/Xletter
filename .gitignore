@@ -1,3 +1,10 @@
 node_modules/
 .vercel/
 .env*
+
+# Local backup material
+*.xlb
+quarantine.json
+*.pem
+*.credentials
+service-account*.json
