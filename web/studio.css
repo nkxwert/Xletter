@@ -234,3 +234,11 @@
  #studio #zoom #draft{width:53px}
  #studio #zoom #clearLetter{width:40px}
 }
+.eraseModes{display:flex;align-items:center;background:#eeeae0;padding:2px;border-radius:12px;flex:none}
+#studio .eraseModes button{height:36px;padding:0 7px;font-size:13px;border-radius:10px}
+#studio .eraseModes [aria-pressed=true]{background:#185443;color:white;font-weight:bold}
+@media(max-width:360px),(max-height:480px){#studio .eraseModes button{padding:0 5px;font-size:12px}}
+#expiryForm label{display:block;font-weight:bold;margin-bottom:8px;color:#174537}
+#expiryForm :is(select,input){border:1px solid #c7beae;border-radius:12px;padding:12px;background:white;color:#342e26;width:100%;font:16px sans-serif;min-width:0}
+#duration{display:grid;grid-template-columns:1fr 96px;gap:8px;margin-top:8px}
+#lifetime{display:block;word-break:keep-all}

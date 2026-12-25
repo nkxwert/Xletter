@@ -63,8 +63,13 @@ studio.innerHTML=`
   </svg>
  </span></div>
 </div>
-<div id="sendNotice" hidden>편지를 보내면 <button id="terms">이용약관</button>에 동의합니다.<br>편지와 사진은 90일간 링크로 공유돼요. <button id="privacy">개인정보 안내</button></div>
-<button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><a id="kakaoShare" hidden target="_blank" rel="noopener noreferrer">카카오톡으로 공유</a><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><div hidden id="saveOwner"></div><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 다른 사람에게 공유하지 마세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
+<form id="expiryForm" hidden>
+<label for="expiry">편지 링크 유효기간</label>
+<select id="expiry"><option value="1440">1일</option><option value="10080">7일</option><option value="43200">30일</option><option value="129600" selected>90일 (기본)</option><option value="525600">1년</option><option value="custom">직접 입력</option><option value="never">무제한</option></select>
+<div id="duration" hidden><input type="number" min="1" step="1" required id="amount" value="14" aria-label="기간" inputmode="numeric"><select id="unit" aria-label="기간 단위"><option value="1">분</option><option value="60">시간</option><option value="1440" selected>일</option></select></div>
+</form>
+<div id="sendNotice" hidden>편지를 보내면 <button id="terms">이용약관</button>에 동의합니다.<br><span id="lifetime"></span> <button id="privacy">개인정보 안내</button></div>
+<button class="red" id="confirmSend" form="expiryForm" hidden>링크 만들기</button><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><a id="kakaoShare" hidden target="_blank" rel="noopener noreferrer">카카오톡으로 공유</a><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><div hidden id="saveOwner"></div><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 다른 사람에게 공유하지 마세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
 <div id="warning" role="status"></div>`
 const $=s=>studio.querySelector(s)
 const sheet=$('#sheet'),view=$('#viewport'),input=$('textarea'),zoom=$('#zoom'),notes=createRoot($('#notes'))
@@ -440,9 +445,9 @@ function snapshot(){
  return {text:input.value,w:W,h:H,theme,font:font.value,size:Number(size.value),ink:ink.value,
   bg,snow:$('#motion input').checked,adjust:[scale,left,top].map(el=>Number(el.value)),strokes,image}
 }
-async function requestLetter(id,body,captcha){
+async function requestLetter(id,body,captcha,minutes){
  return letterRequest('/api/letters',{
-  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v2'}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
+  method:id?'GET':'POST',headers:{'Content-Type':'application/json',...(id?{'x-letter-id':id}:{}),...(!id?{'x-policy':'xletter-v2','x-letter-minutes':minutes}:{}),...(captcha?{'x-turnstile-token':captcha}:{})},body,
  },id?30000:55000)
 }
 const errors={
@@ -490,32 +495,50 @@ $('#copyOwner').onclick=async e=>{
 }
 const packing=$('#packing'),sendNotice=$('#sendNotice')
 let lastSaved,pending=false
-$('#share').onclick=async()=>{
+const expiry=$('#expiry'),amount=$('#amount'),unit=$('#unit'),expiryForm=$('#expiryForm')
+function period(){
+ return expiry.value==='custom'?String(amount.valueAsNumber*Number(unit.value)):expiry.value
+}
+function showPeriod(){
+ const custom=expiry.value==='custom'
+ $('#duration').hidden=amount.disabled=!custom
+ amount.max=String(52560000/Number(unit.value))
+ const label=custom?amount.value+unit.selectedOptions[0].textContent:expiry.selectedOptions[0].textContent.replace(' (기본)','')
+ $('#lifetime').textContent=period()==='never'?'자동 만료 없이 삭제할 때까지 공유돼요. 관리 링크를 꼭 보관하세요.':
+  expiryForm.checkValidity()?'편지와 사진은 '+label+' 동안 공유돼요.':'기간을 1~'+amount.max+' 사이의 정수로 입력하세요.'
+}
+expiryForm.oninput=showPeriod
+$('#share').onclick=()=>{
  if(pending)return
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
- if(!sharing.open){
-  sharing.showModal()
-  owner.hidden=true;owner.open=false
-  $('#saveOwner').hidden=true
-  $('#copyOwner').textContent='관리 링크 복사'
- }
- $('#retry').hidden=true
+ owner.hidden=true;owner.open=false
+ $('#saveOwner').hidden=$('#retry').hidden=true
+ $('#copyOwner').textContent='관리 링크 복사'
  $('#kakaoShare').hidden=$('#nativeShare').hidden=copy.hidden=link.hidden=true
- sendNotice.hidden=false
+ expiry.value='129600';status.textContent=''
+ sendNotice.hidden=expiryForm.hidden=$('#confirmSend').hidden=false
+ showPeriod()
+ sharing.showModal()
+}
+expiryForm.onsubmit=e=>{e.preventDefault();sendLetter()}
+async function sendLetter(){
+ if(pending||!sharing.open||!expiryForm.reportValidity())return
+ const minutes=period()
+ expiryForm.hidden=$('#confirmSend').hidden=$('#retry').hidden=true
  pending=true
  try{
   const body=JSON.stringify(snapshot())
-  if(lastSaved?.body!==body){
+  if(lastSaved?.body!==body||lastSaved.minutes!==minutes||lastSaved.expires&&lastSaved.expires<=Date.now()){
    const token=await challenge(sharing,$('#captcha'),status)
    if(!sharing.open)return
    status.textContent='편지를 포장하는 중...'
    packing.hidden=false
    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1320
-   const [{id,manage}]=await Promise.all([
-    requestLetter(null,body,token),new Promise(done=>setTimeout(done,duration))
+   const [{id,manage,expires}]=await Promise.all([
+    requestLetter(null,body,token,minutes),new Promise(done=>setTimeout(done,duration))
    ])
    if(!/^[-_A-Za-z0-9]{32}$/.test(id))throw Error('RESPONSE')
-   lastSaved={body,id,manage}
+   lastSaved={body,id,manage,minutes,expires}
   }
   sendNotice.hidden=true
   link.value=linkOrigin+'/#l/'+lastSaved.id
@@ -523,7 +546,7 @@ $('#share').onclick=async()=>{
    owner.hidden=false
    const box=$('#saveOwner')
    box.hidden=false;box.replaceChildren()
-   saveControl(box,lastSaved.id+'/'+lastSaved.manage,true)
+   saveControl(box,lastSaved.id+'/'+lastSaved.manage,true,lastSaved.expires)
    owner.querySelector('input').value=linkOrigin+'/#manage/'+lastSaved.id+'/'+lastSaved.manage
   }
   copy.hidden=link.hidden=false
@@ -532,14 +555,14 @@ $('#share').onclick=async()=>{
    $('#kakaoShare').hidden=false
   }
   $('#nativeShare').hidden=typeof navigator.share!=='function'
-  status.textContent='편지 링크가 만들어졌어요. 링크를 복사하거나 앱으로 공유해 주세요. 관리 링크는 아래에서 저장할 수 있어요.'
+  status.textContent='편지 링크가 만들어졌어요. '+(lastSaved.expires?new Date(lastSaved.expires).toLocaleString('ko-KR')+'에 만료돼요.':minutes==='never'?'자동 만료가 없어요. 관리 링크를 꼭 보관하세요.':'링크를 복사하거나 앱으로 공유해 주세요.')
  }catch(e){
   if(e.message==='CLOSED')return
   $('#retry').hidden=false
   status.textContent=errors[e.message]||'편지를 준비하지 못했어요. 작성 내용은 그대로 남아 있어요. (CLIENT)'}
  finally{packing.hidden=true;pending=false}
 }
-$('#retry').onclick=()=>$('#share').onclick()
+$('#retry').onclick=sendLetter
 $('#nativeShare').onclick=async()=>{
  try{await navigator.share({title:'편지',text:'크리스마스 편지가 도착했어요.',url:link.value})}
  catch(error){if(error.name!=='AbortError')status.textContent='공유 메뉴를 열 수 없어요. 링크를 복사해 주세요.'}

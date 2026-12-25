@@ -20,7 +20,7 @@ with sync_playwright() as p:
  t.fill('textarea','메리 크리스마스!')
  t.screenshot(path='/workspace/send-mobile.jpg',quality=90)
  if len(sys.argv)==1:
-  t.tap('#share');t.wait_for_selector('#nativeShare');t.tap('#nativeShare')
+  t.tap('#share');t.tap('#confirmSend');t.wait_for_selector('#nativeShare');t.tap('#nativeShare')
   assert t.evaluate('window.sent')==t.input_value('#link')
   t.tap('#sharing .close');t.wait_for_selector('#hero')
   assert t.url.endswith('/') and t.is_hidden('#studio')

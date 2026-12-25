@@ -25,6 +25,12 @@ async function community(db,action,req){
  const user=hash(secret)
  if(['delete','manage','cancelDelete'].includes(action)){
   if(!key(b.id))return {invalid:true}
+  if(action==='manage'){
+   const id=hash(b.id)
+   const row=await db.operation('get',id)
+   if(!row||row.owner!==user||row.deleted||row.expires<=Date.now()||(row.letterId&&row.letterId!==id))return {missing:true}
+   return {deleteAt:row.deleteAt??null,expires:row.expires??null}
+  }
   return db.operation(action==='delete'?'schedule':action,hash(b.id),{owner:user})
  }
  if(action==='ticket'||action==='inbox')return db.operation(action,user,{})

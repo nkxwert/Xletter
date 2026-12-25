@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { eraseStroke } from "../lib/erase.mjs";
 import { LaserPointer } from "../lib/laserPointer";
 import { loadSitePrefs, saveSitePrefs } from "../lib/sitePrefs";
 import WhiteboardColorPicker from "../components/WhiteboardColorPicker";
@@ -92,13 +93,8 @@ function strokePath(s) {
   return p;
 }
 
-function distToSegment(px, py, a, b) {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len2 = dx * dx + dy * dy;
-  let t = len2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / len2 : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+function overlaps(a,b) {
+  return a.x <= b.x+b.w && b.x <= a.x+a.w && a.y <= b.y+b.h && b.y <= a.y+a.h;
 }
 
 const anchorOf = (el) => el.getAttribute("data-note-anchor") || "page";
@@ -158,15 +154,16 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
   const [tool, setTool] = useState("pen");
   const [colors, setColors] = useState({ pen: COLORS[0], hl: COLORS[3] });
   const [sizes, setSizes] = useState(DEFAULT_SIZE);
+  const [area,setArea] = useState(false);
   const [popover, setPopover] = useState(null); // "size" | "color" | "more"
   const [penMode, setPenMode] = useState(true); // 켜면 펜·마우스로만 그리고 손가락은 화면 이동
 
   const layersRef = useRef(new Map()); // 카드 id → { el, canvas(필기 있을 때만), x, y, w, h, ratio }
   const liveRef = useRef(null); // 지금 그리는 획 { id, anchor, stroke, start } 또는 지우개 { id, before }
   const presentRef = useRef(hist.present);
-  presentRef.current = hist.present;
-  const settingsRef = useRef({ tool, colors, sizes, penMode, popover });
-  settingsRef.current = { tool, colors, sizes, penMode, popover };
+  if (!liveRef.current?.before) presentRef.current = hist.present;
+  const settingsRef = useRef({ tool, colors, sizes, penMode, popover, area });
+  settingsRef.current = { tool, colors, sizes, penMode, popover, area };
   const dirtyRef = useRef(new Set()); // 다시 그릴 카드
   const rafRef = useRef(0);
   const uiRef = useRef(null);
@@ -191,12 +188,15 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
     const layer = layersRef.current.get(id);
     if (!layer) return;
     const live = liveRef.current?.stroke && liveRef.current.anchor === id ? liveRef.current.stroke : null;
-    const mine = presentRef.current.filter((s) => s.anchor === id);
+    const damage = layer.damage;
+    layer.damage = null;
+    const partial = damage && layer.canvas && liveRef.current?.before;
+    const mine = presentRef.current.filter((s) => s.anchor === id && (!partial || overlaps(strokeBox(s),damage)));
     if (live) mine.push(live);
     const W = layer.el.clientWidth;
     const H = layer.el.clientHeight;
-    let box = null;
-    for (const s of mine) box = unionBox(box, strokeBox(s, s === live));
+    let box = partial ? {x:layer.x,y:layer.y,w:layer.w,h:layer.h} : null;
+    if (!partial) for (const s of mine) box = unionBox(box, strokeBox(s, s === live));
     if (box) box = clampBox(box, W, H);
     if (!box) {
       if (layer.canvas) {
@@ -219,7 +219,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
       target = layer.w && containsBox(cur, box) ? cur : clampBox(padBox(box, LIVE_MARGIN), W, H);
     }
     const dpr = Math.max(2, window.devicePixelRatio || 1);
-    const ratio = Math.min(dpr, Math.sqrt(MAX_LAYER_PIXELS / (target.w * target.h)));
+    const ratio = partial ? layer.ratio : Math.min(dpr, Math.sqrt(MAX_LAYER_PIXELS / (target.w * target.h)));
     const { canvas } = layer;
     if (target.w !== layer.w || target.h !== layer.h || ratio !== layer.ratio) {
       canvas.width = Math.max(1, Math.round(target.w * ratio));
@@ -232,7 +232,14 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
     }
     Object.assign(layer, { ...target, ratio });
     const ctx = canvas.getContext("2d");
+    ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (partial) {
+      ctx.beginPath();
+      ctx.rect(Math.floor((damage.x-target.x)*ratio),Math.floor((damage.y-target.y)*ratio),
+        Math.ceil(damage.w*ratio)+1,Math.ceil(damage.h*ratio)+1);
+      ctx.clip();
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(ratio, 0, 0, ratio, -target.x * ratio, -target.y * ratio);
     // 형광펜을 먼저, 펜을 나중에 그려 형광펜이 항상 글씨 아래로 가게
@@ -244,7 +251,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
         ctx.fill(s === live ? outlinePath(s) : strokePath(s));
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }, []);
 
   const flushDirty = useCallback(() => {
@@ -369,34 +376,36 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
     const avgY = () => [...touches.values()].reduce((a, y) => a + y, 0) / touches.size;
 
     const eraseAt = (cx, cy) => {
-      const rects = new Map();
+      const live = liveRef.current;
+      const layer = layersRef.current.get(live.anchor);
+      if (!layer) return;
+      const q = localPoint(live.anchor,cx,cy);
+      const p = live.last || q;
+      live.last = q;
+      const bounds = padBox({x:Math.min(p[0],q[0]),y:Math.min(p[1],q[1]),
+        w:Math.abs(p[0]-q[0]),h:Math.abs(p[1]-q[1])}, ERASER_RADIUS);
       const cur = presentRef.current;
-      const next = cur.filter((s) => {
-        let r = rects.get(s.anchor);
-        if (r === undefined) {
-          const l = layersRef.current.get(s.anchor);
-          r = l ? l.el.getBoundingClientRect() : null;
-          rects.set(s.anchor, r);
-        }
-        if (!r || cx < r.left - 40 || cx > r.right + 40 || cy < r.top - 40 || cy > r.bottom + 40) return true;
-        const x = (cx - r.left) * document.querySelector("[data-note-root]").clientWidth / r.width;
-        const y = (cy - r.top) * document.querySelector("[data-note-root]").clientWidth / r.width;
-        const reach = ERASER_RADIUS + s.size / 2;
-        const pts = s.points;
-        if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) > reach;
-        for (let i = 0; i < pts.length - 1; i++) if (distToSegment(x, y, pts[i], pts[i + 1]) <= reach) return false;
-        return true;
-      });
-      if (next.length !== cur.length) {
+      let next = null;
+      for (let i=0;i<cur.length;i++) {
+        const s = cur[i];
+        const box = strokeBox(s);
+        const parts = s.anchor === live.anchor && overlaps(box,bounds)
+          ? eraseStroke(s,p,q,ERASER_RADIUS,live.area) : null;
+        if (!parts) { if (next) next.push(s); continue; }
+        if (!next) next = cur.slice(0,i);
+        for (const part of parts) next.push(part);
+        layer.damage = unionBox(layer.damage,box);
+      }
+      if (next) {
         presentRef.current = next;
-        setHist((h) => ({ ...h, present: next }));
+        markDirty([live.anchor]);
       }
     };
 
     const startStroke = (e) => {
       const { tool: t, colors: c, sizes: sz } = settingsRef.current;
       if (t === "eraser") {
-        liveRef.current = { id: e.pointerId, before: presentRef.current, start: Date.now() };
+        liveRef.current = { id: e.pointerId, anchor: layerAt(e.target), area:settingsRef.current.area, before: presentRef.current, start: Date.now() };
         eraseAt(e.clientX, e.clientY);
         return;
       }
@@ -426,6 +435,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
         if (keep) commit([...presentRef.current, live.stroke]);
         markDirty([live.anchor]);
       } else if (live.before !== presentRef.current) {
+        markDirty([live.anchor]);
         if (keep) commit(presentRef.current, live.before);
         else {
           presentRef.current = live.before;
@@ -524,6 +534,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
       document.removeEventListener("touchstart", onTouch);
       document.removeEventListener("touchmove", onTouch);
       document.documentElement.classList.remove("ln-drawing");
+      if (liveRef.current?.before) finishStroke(true);
       liveRef.current = null;
     };
   }, [open, commit, markDirty, setPen]);
@@ -587,7 +598,10 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
             ))}
           </div>
 
-          <div className="ln-colors">
+          {tool === "eraser" ? <div className="eraseModes" role="group" aria-label="지우개 방식">
+            <button aria-label="획 지우기" aria-pressed={!area} onClick={()=>setArea(false)}>획</button>
+            <button aria-label="영역 지우기" aria-pressed={area} onClick={()=>setArea(true)}>영역</button>
+          </div> : <div className="ln-colors">
             {COLORS.map((c) => (
               <button
                 key={c}
@@ -606,7 +620,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
               disabled={tool === "eraser"}
               onClick={() => setPopover((p) => (p === "color" ? null : "color"))}
             />
-          </div>
+          </div>}
 
           <button
             type="button"

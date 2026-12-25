@@ -19,7 +19,7 @@ with sync_playwright() as p:
     t.wait_for_selector('#demo')
     t.tap('#menuToggle');t.tap('#writeNew')
     assert t.input_value('textarea')=='안녕, 겨울'
-    t.tap('#share')
+    t.tap('#share');t.tap('#confirmSend')
     t.wait_for_selector('#link')
     link=t.input_value('#link')
     t.tap('#sharing .close')

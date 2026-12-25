@@ -31,7 +31,7 @@ with sync_playwright() as p:
     t.tap('#hero .red')
     t.tap('button[data-mode=text]');t.fill('textarea','겨울')
     assert t.is_hidden('#sendNotice') and not t.locator('#accept').count()
-    t.tap('#share');t.wait_for_selector('#link')
+    t.tap('#share');t.tap('#confirmSend');t.wait_for_selector('#link')
     owner=t.input_value('#owner input')
     reader=t.input_value('#link')
     assert owner!=reader

@@ -45,6 +45,10 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   if(action&&!randomMailbox&&!['contact','ticket','delete','manage','cancelDelete'].includes(action))return fail(404,'DISABLED')
   if(limited(req))return fail(429,'RATE')
   const write=req.method==='POST'
+  const minutes=req.headers['x-letter-minutes']??'129600'
+  if(write&&!action&&minutes!=='never'&&
+    (typeof minutes!=='string'||!/^[1-9][0-9]{0,7}$/.test(minutes)||Number(minutes)>52560000))
+   return fail(400,'INVALID')
   const token=write?randomBytes(24).toString('base64url'):req.headers['x-letter-id']
   if(typeof token!=='string'||!/^[-_A-Za-z0-9]{32}$/.test(token))return fail(400,'INVALID')
   if(write){
@@ -77,9 +81,9 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
     return res.status(200).json(result)
    }
    if(write){
-    const manage=newToken(),expires=Date.now()+90*86400000
-    await db.save(id,req.body,{owner:hash(manage),expires,policy,notice:"send-button-v2"})
-    return res.status(201).json({id:token,manage,expires})
+    const manage=newToken(),expires=minutes==='never'?undefined:Date.now()+Number(minutes)*60000
+    await db.save(id,req.body,{owner:hash(manage),expires,policy,notice:"expiry-v1"})
+    return res.status(201).json({id:token,manage,expires:expires??null})
    }
    const letter=await db.read(id)
    if(!letter)return fail(404,'MISSING')

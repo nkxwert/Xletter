@@ -16,7 +16,7 @@ with sync_playwright() as p:
   if len(posts)==2:return r.fulfill(status=504,content_type='text/plain',body='Gateway Timeout')
   r.continue_()
  t.route('**/api/letters',respond)
- t.tap('#share')
+ t.tap('#share');t.tap('#confirmSend')
  t.wait_for_selector('#retry')
  print('POST count',len(posts),'status',t.inner_text('#status'),flush=True)
  assert len(posts)==1 and '저장소' in t.inner_text('#status')

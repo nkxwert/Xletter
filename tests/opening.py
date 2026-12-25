@@ -6,7 +6,7 @@ with sync_playwright() as p:
  t.goto('http://127.0.0.1:3189/#write')
  t.click('button[data-mode=text]')
  t.fill('textarea','메리 크리스마스!\n\n올겨울도 따뜻하게 보내.')
- t.click('#share')
+ t.click('#share');t.click('#confirmSend')
  t.wait_for_selector('#link')
  link=t.input_value('#link')
  t.click('#sharing .close')

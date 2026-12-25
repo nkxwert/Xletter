@@ -62,7 +62,7 @@ with sync_playwright() as p:
     t.click('#hero .red')
     t.click('button[data-mode=text]')
     t.fill('textarea','도메인 테스트')
-    t.click('#share')
+    t.click('#share');t.click('#confirmSend')
     t.wait_for_selector('#link')
     assert t.input_value('#link')==home+'#l/'+'b'*32
     assert t.input_value('#owner input')==home+'#manage/'+'b'*32+'/'+'c'*32

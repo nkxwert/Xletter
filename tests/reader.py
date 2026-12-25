@@ -10,7 +10,7 @@ with sync_playwright() as p:
  t.fill('textarea','To. 소중한 친구에게\n\n메리 크리스마스!\n올해도 고마웠어.\n따뜻한 겨울 보내!')
  t.tap('button[data-mode=pen]')
  t.mouse.move(100,410);t.mouse.down();t.mouse.move(225,460,steps=16);t.mouse.up()
- t.tap('#share');t.wait_for_selector('#link')
+ t.tap('#share');t.tap('#confirmSend');t.wait_for_selector('#link')
  link=t.input_value('#link')
  t.goto(link);t.wait_for_selector('.ln-layer')
  assert t.is_hidden('nav')
