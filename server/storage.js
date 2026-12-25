@@ -1,3 +1,4 @@
+const {activeRetention}=require('./retention')
 const {gzipSync,gunzipSync}=require('node:zlib')
 const {createHash}=require('node:crypto')
 const digest=data=>createHash('sha256').update(data).digest('hex')
@@ -85,7 +86,7 @@ function store(sheetRequest=sheet,collection=assets){
       }catch{ /* read-only recovery is safe to repeat */ }
      }
      if(record.owner&&row?.letterId===id&&row.owner===record.owner&&row.expires===record.expires&&
-        row.checksum===record.checksum&&row.meta&&!row.deleted&&!row.hidden)return
+        row.unlimited===record.unlimited&&row.checksum===record.checksum&&row.meta&&!row.deleted&&!row.hidden)return
      if(attempt||row!==null||deadline-Date.now()<6000||
         !['SHEETS_CONNECT','SHEETS_LIMIT'].includes(failure.message))throw failure
      await new Promise(resolve=>setTimeout(resolve,1100))
@@ -95,7 +96,7 @@ function store(sheetRequest=sheet,collection=assets){
   async read(id){
    const row=await sheetRequest('get',id)
    if(row?.letterId&&row.letterId!==id)throw new StorageError('SHEETS_ROW')
-   if(!row||row.hidden||row.deleteAt||row.deleted||row.expires<=Date.now())return null
+   if(!row||row.hidden||row.deleteAt||row.deleted||!activeRetention(row))return null
    if(!row.checksum)return {...row.meta,strokes:[],image:''}
    const data=(await collection().doc(id).get()).data()
    if(!data||digest(data.bytes)!==row.checksum)throw Error('Incomplete letter')

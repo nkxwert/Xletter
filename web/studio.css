@@ -244,3 +244,4 @@
 #lifetime{display:block;word-break:keep-all}
 #eraserRing{position:absolute;left:0;top:0;z-index:5;pointer-events:none;border:2px solid #154d44;box-shadow:0 0 0 1.5px white,inset 0 0 0 1px #fff9;border-radius:50%;background:#c2f8ee55}
 #studio #sheet:has(#eraserRing:not([hidden])){cursor:none}
+#retentionNotice{margin-top:14px;padding:12px 14px;border:1px solid #e4c28b;background:#fff1d5;color:#653615;border-radius:12px;font-size:14px;line-height:1.55;word-break:keep-all;text-align:left}

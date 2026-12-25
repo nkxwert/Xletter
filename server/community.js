@@ -1,3 +1,4 @@
+const {activeRetention}=require('./retention')
 const {notifyContact}=require('./discord')
 const {createHash,randomBytes}=require('node:crypto')
 const token=()=>randomBytes(24).toString('base64url')
@@ -28,7 +29,7 @@ async function community(db,action,req){
   if(action==='manage'){
    const id=hash(b.id)
    const row=await db.operation('get',id)
-   if(!row||row.owner!==user||row.deleted||row.expires<=Date.now()||(row.letterId&&row.letterId!==id))return {missing:true}
+   if(!row||row.owner!==user||row.deleted||!activeRetention(row)||(row.letterId&&row.letterId!==id))return {missing:true}
    return {deleteAt:row.deleteAt??null,expires:row.expires??null}
   }
   return db.operation(action==='delete'?'schedule':action,hash(b.id),{owner:user})

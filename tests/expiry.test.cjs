@@ -42,3 +42,57 @@ test('expiry input, compatibility, asset cleanup and unlimited owner controls',a
  assert.equal(rows.length,0)
  assert.equal(assets.size,0)
 })
+test('explicit unlimited retention, legacy compatibility and incomplete timed records',async t=>{
+ t.after(()=>{rows.length=0;assets.clear()})
+ const {activeRetention}=require('../server/retention')
+ assert.ok(activeRetention({notice:'expiry-v1'}))
+ assert.ok(activeRetention({}))
+ assert.ok(!activeRetention({notice:'expiry-v2'}))
+ assert.ok(!activeRetention({notice:'expiry-v2',unlimited:true,expires:Date.now()-1}))
+ const timed=(await send('525601')).data
+ const id=hash(timed.id)
+ const record=JSON.parse(rows[0][2])
+ assert.equal(record.unlimited,false)
+ delete record.expires
+ rows[0][2]=JSON.stringify(record)
+ assert.equal(await db.read(id),null)
+ const {community}=require('../server/community')
+ assert.ok((await community(db,'manage',{body:{id:timed.id},headers:{'x-private-key':timed.manage}})).missing)
+})
+test('report hides unlimited letter even after owner cancels deletion',async t=>{
+ const {community}=require('../server/community')
+ const {reports}=require('./mock.cjs')
+ t.after(()=>{rows.length=0;assets.clear();reports.length=0})
+ const {id,manage}= (await send('never')).data
+ assert.ok(JSON.parse(rows[0][2]).unlimited)
+ const call=(op,key)=>community(db,op,{body:{id},headers:{'x-private-key':key}})
+ for(const op of ['manage','delete','cancelDelete']){
+  const result=await call(op,id)
+  assert.ok(result.denied||result.missing)
+ }
+ assert.ok(await db.read(hash(id)))
+ const reply=await community(db,'contact',{body:{kind:'report',message:'review',target:id},headers:{}})
+ assert.ok(reply.sent)
+ assert.equal(await db.read(hash(id)),null)
+ assert.ok((await call('delete',manage)).deleteAt)
+ assert.equal((await call('cancelDelete',manage)).deleteAt,null)
+ assert.equal(await db.read(hash(id)),null)
+})
+test('unlimited sends require captcha and obey payload limits and rate limits',async t=>{
+ const env=['TURNSTILE_SITE_KEY','TURNSTILE_SECRET_KEY']
+ const old=env.map(k=>process.env[k])
+ t.after(()=>{env.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i]})})
+ for(const name of env)process.env[name]='test'
+ const addr=token()
+ async function submit(data){
+  const res={setHeader(){},status(n){this.code=n;return this},json(v){this.data=v}}
+  await api({method:'POST',query:{},body:data,headers:{'x-policy':'xletter-v2','content-type':'application/json','x-letter-minutes':'never','x-vercel-forwarded-for':addr}},res)
+  return res.code
+ }
+ assert.equal(await submit({...body,text:'a'.repeat(6001)}),400)
+ assert.equal(await submit({...body,strokes:Array(5001).fill(body.strokes[0])}),400)
+ for(let i=0;i<8;i++)assert.equal(await submit(body),403)
+ assert.equal(await submit(body),429)
+ assert.equal(rows.length,0)
+ assert.equal(assets.size,0)
+})

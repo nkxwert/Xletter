@@ -82,7 +82,7 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
    }
    if(write){
     const manage=newToken(),expires=minutes==='never'?undefined:Date.now()+Number(minutes)*60000
-    await db.save(id,req.body,{owner:hash(manage),expires,policy,notice:"expiry-v1"})
+    await db.save(id,req.body,{owner:hash(manage),expires,unlimited:minutes==='never',policy,notice:"expiry-v2"})
     return res.status(201).json({id:token,manage,expires:expires??null})
    }
    const letter=await db.read(id)

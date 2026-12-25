@@ -1,7 +1,7 @@
 import {letterRequest} from './lib/letterRequest'
 import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
-import {policy,initCommunity,saveControl} from './lib/community'
+import {policy,initCommunity,saveControl,retentionNotice} from './lib/community'
 import {draft,checkpointDraft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
@@ -68,6 +68,7 @@ studio.innerHTML=`
 <select id="expiry"><option value="1440">1일</option><option value="10080">7일</option><option value="43200">30일</option><option value="129600" selected>90일 (기본)</option><option value="525600">1년</option><option value="custom">직접 입력</option><option value="never">무제한</option></select>
 <div id="duration" hidden><input type="number" min="1" step="1" required id="amount" value="14" aria-label="기간" inputmode="numeric"><select id="unit" aria-label="기간 단위"><option value="1">분</option><option value="60">시간</option><option value="1440" selected>일</option></select></div>
 </form>
+<div id="retentionNotice" role="note" aria-live="polite" hidden>${retentionNotice}</div>
 <div id="sendNotice" hidden>편지를 보내면 <button id="terms">이용약관</button>에 동의합니다.<br><span id="lifetime"></span> <button id="privacy">개인정보 안내</button></div>
 <button class="red" id="confirmSend" form="expiryForm" hidden>링크 만들기</button><button class="red" id="retry" hidden>다시 시도</button><input readonly aria-label="편지 링크" id="link" hidden><a id="kakaoShare" hidden target="_blank" rel="noopener noreferrer">카카오톡으로 공유</a><button class="red" id="nativeShare" hidden>앱으로 공유</button><button class="red" id="copy" hidden>링크 복사</button><div hidden id="saveOwner"></div><details hidden id="owner"><summary>보낸 사람 전용 · 관리 링크 보관</summary><small>이 주소로 편지를 삭제할 수 있어요. 다른 사람에게 공유하지 마세요.</small><input readonly aria-label="비공개 관리 링크"><button id="copyOwner">관리 링크 복사</button></details></dialog>
 <div id="warning" role="status"></div>`
@@ -504,10 +505,12 @@ function showPeriod(){
  $('#duration').hidden=amount.disabled=!custom
  amount.max=String(52560000/Number(unit.value))
  const label=custom?amount.value+unit.selectedOptions[0].textContent:expiry.selectedOptions[0].textContent.replace(' (기본)','')
- $('#lifetime').textContent=period()==='never'?'자동 만료 없이 삭제할 때까지 공유돼요. 관리 링크를 꼭 보관하세요.':
+ const minutes=period()
+ $('#retentionNotice').hidden=!(minutes==='never'||(Number(minutes)>525600&&expiryForm.checkValidity()))
+ $('#lifetime').textContent=minutes==='never'?'자동 만료일이 없어요. 관리 링크를 꼭 보관하세요.':
   expiryForm.checkValidity()?'편지와 사진은 '+label+' 동안 공유돼요.':'기간을 1~'+amount.max+' 사이의 정수로 입력하세요.'
 }
-expiryForm.oninput=showPeriod
+expiryForm.oninput=expiryForm.onchange=showPeriod
 $('#share').onclick=()=>{
  if(pending)return
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
