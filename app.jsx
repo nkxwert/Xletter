@@ -2,7 +2,7 @@ import {letterRequest} from './lib/letterRequest'
 import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
 import {policy,initCommunity,saveControl} from './lib/community'
-import {draft} from './lib/drafts'
+import {draft,checkpointDraft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
 import LessonNotes from './components/LessonNotes'
@@ -50,7 +50,7 @@ studio.innerHTML=`
 <div id="type"><select aria-label="글씨체"><option value="gowun">고운바탕</option><option value="pen">나눔손글씨 펜</option><option value="sans-serif">고딕</option></select>
 <select aria-label="글자 크기">${[20,24,28,32,36,42].map(n=>'<option '+(n===28?'selected':'')+'>'+n+'</option>').join('')}</select><input type="color" value="#38261e" aria-label="글자 색상"></div>
 <div id="notes"></div></div>
-<div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div></article></div>
+<div id="viewport"><article data-note-root id="sheet"><div id="art"></div><textarea spellcheck="false" aria-label="편지 내용"></textarea><div id="demo"></div><div id="eraserRing" hidden aria-hidden="true"></div></article></div>
 <div id="zoom"><button aria-label="축소">−</button><button aria-label="화면에 맞추기">100%</button><button aria-label="확대">+</button><button id="focusView" aria-label="메뉴 숨기기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="draft" aria-label="임시저장 관리">임시저장</button><button id="clearLetter" aria-label="편지 초기화">초기화</button></div>
 <dialog id="draftDialog" aria-labelledby="draftTitle"><button id="closeDraft" class="close" aria-label="닫기">×</button><h2 id="draftTitle"></h2><div id="draftInfo"></div>
 <small>이 브라우저에 편지 한 통이 자동 저장돼요. 같은 기기를 쓰는 사람도 열 수 있어요. 마지막 저장 후 7일이 지나면 다음 작성 화면 진입 시 삭제돼요.</small>
@@ -589,13 +589,17 @@ function changed(){
  clearTimeout(draftTimer)
  draftTimer=setTimeout(flushDraft,450)
 }
+let saving
 async function flushDraft(){
- if(!dirty||!activeEditor())return
+ if(!dirty||!activeEditor())return saving
  clearTimeout(draftTimer)
  const version=changes
  dirty=false
  try{
-  draftRecord=await draft(snapshot())
+  saving=draft(snapshot()).catch(e=>{if(changes===version){dirty=true;draftError(e)}})
+  const record=await saving
+  if(!record)return
+  draftRecord=record
   if(changes===version)draftButton.textContent='저장됨'
  }catch(e){
   if(changes===version){dirty=true;draftError(e)}
@@ -605,6 +609,7 @@ function updateStrokes(list){
  if(strokes===list)return
  strokes=list
  changed()
+ flushDraft()
 }
 function showDraftDialog(restore){
  $('#draftTitle').textContent=restore?'쓰던 편지가 있어요':'이 기기의 임시저장'
@@ -674,8 +679,12 @@ studio.addEventListener('change',e=>{if(e.target.closest('#type'))changed()})
 studio.addEventListener('click',e=>{
  if(e.target.closest('#design button,#choices button:not(#photo)'))changed()
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDraft()})
-window.addEventListener('pagehide',flushDraft)
+function saveBeforeLeaving(){
+ flushDraft()
+ checkpointDraft()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveBeforeLeaving()})
+window.addEventListener('pagehide',saveBeforeLeaving)
 
 async function applyLetter(data){
   if(![data.w,data.h].every(n=>Number.isInteger(n)&&n>=320&&n<=1600)||

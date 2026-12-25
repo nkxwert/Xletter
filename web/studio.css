@@ -242,3 +242,5 @@
 #expiryForm :is(select,input){border:1px solid #c7beae;border-radius:12px;padding:12px;background:white;color:#342e26;width:100%;font:16px sans-serif;min-width:0}
 #duration{display:grid;grid-template-columns:1fr 96px;gap:8px;margin-top:8px}
 #lifetime{display:block;word-break:keep-all}
+#eraserRing{position:absolute;left:0;top:0;z-index:5;pointer-events:none;border:2px solid #154d44;box-shadow:0 0 0 1.5px white,inset 0 0 0 1px #fff9;border-radius:50%;background:#c2f8ee55}
+#studio #sheet:has(#eraserRing:not([hidden])){cursor:none}

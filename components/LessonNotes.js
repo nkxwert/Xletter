@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { eraseStroke } from "../lib/erase.mjs";
 import { LaserPointer } from "../lib/laserPointer";
 import { loadSitePrefs, saveSitePrefs } from "../lib/sitePrefs";
@@ -150,13 +150,43 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
       return { past: h.past.map(remap), present: initial, future: h.future.map(remap) };
     });
   }, [initial]);
-  useEffect(() => { onStrokes(hist.present); }, [hist.present, onStrokes]);
+
   const [tool, setTool] = useState("pen");
   const [colors, setColors] = useState({ pen: COLORS[0], hl: COLORS[3] });
   const [sizes, setSizes] = useState(DEFAULT_SIZE);
   const [area,setArea] = useState(false);
   const [popover, setPopover] = useState(null); // "size" | "color" | "more"
   const [penMode, setPenMode] = useState(true); // 켜면 펜·마우스로만 그리고 손가락은 화면 이동
+
+  useLayoutEffect(() => {
+    const ring = document.getElementById("eraserRing");
+    ring.hidden = true;
+    if (!open || tool !== "eraser" || !area) return;
+    const sheet = ring.parentElement;
+    ring.style.width = ring.style.height = ERASER_RADIUS * 2 + "px";
+    const hide = () => { ring.hidden = true; };
+    const move = e => {
+      if (e.pointerType === "touch" && (penMode || !e.isPrimary || !e.buttons)) return hide();
+      const rect = sheet.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * sheet.clientWidth / rect.width;
+      const y = (e.clientY - rect.top) * sheet.clientHeight / rect.height;
+      ring.style.transform = "translate("+(x-ERASER_RADIUS)+"px,"+(y-ERASER_RADIUS)+"px)";
+      ring.hidden = false;
+    };
+    sheet.addEventListener("pointerdown", move);
+    sheet.addEventListener("pointermove", move);
+    sheet.addEventListener("pointerleave", hide);
+    window.addEventListener("pointerup", hide);
+    window.addEventListener("pointercancel", hide);
+    return () => {
+      hide();
+      sheet.removeEventListener("pointerdown", move);
+      sheet.removeEventListener("pointermove", move);
+      sheet.removeEventListener("pointerleave", hide);
+      window.removeEventListener("pointerup", hide);
+      window.removeEventListener("pointercancel", hide);
+    };
+  }, [open, tool, area, penMode]);
 
   const layersRef = useRef(new Map()); // 카드 id → { el, canvas(필기 있을 때만), x, y, w, h, ratio }
   const liveRef = useRef(null); // 지금 그리는 획 { id, anchor, stroke, start } 또는 지우개 { id, before }
@@ -174,12 +204,14 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
   }, []);
 
   const commit = useCallback((next, before) => {
+    presentRef.current = next;
+    onStrokes(next);
     setHist((h) => ({
       past: [...h.past, before ?? h.present].slice(-MAX_HISTORY),
       present: next,
       future: [],
     }));
-  }, []);
+  }, [onStrokes]);
 
   // ---- 카드마다 캔버스 (필기가 있는 카드에, 필기가 있는 부분만큼만) ----
   // 캔버스가 크면 화면을 내릴 때마다 부담이 되므로, 필기가 없는 카드에는 캔버스를 두지 않고
@@ -519,6 +551,8 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
       if ((stylus || penDown || fingerDraw) && e.cancelable) e.preventDefault();
     };
 
+    const interrupted = () => { if (document.hidden) finishStroke(true); };
+    window.addEventListener("visibilitychange", interrupted, true);
     document.addEventListener("pointerdown", onDown, { passive: false, capture: true });
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
@@ -527,6 +561,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
     document.addEventListener("touchmove", onTouch, { passive: false });
     document.documentElement.classList.add("ln-drawing");
     return () => {
+      window.removeEventListener("visibilitychange", interrupted, true);
       document.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
@@ -534,12 +569,13 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
       document.removeEventListener("touchstart", onTouch);
       document.removeEventListener("touchmove", onTouch);
       document.documentElement.classList.remove("ln-drawing");
-      if (liveRef.current?.before) finishStroke(true);
+      if (liveRef.current) finishStroke(true);
       liveRef.current = null;
     };
   }, [open, commit, markDirty, setPen]);
 
   function undo() {
+    if (hist.past.length) onStrokes(hist.past[hist.past.length-1]);
     setHist((h) =>
       h.past.length
         ? { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] }
@@ -547,6 +583,7 @@ export default function LessonNotes({ editing, onStrokes, initial }) {
     );
   }
   function redo() {
+    if (hist.future.length) onStrokes(hist.future[0]);
     setHist((h) =>
       h.future.length ? { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) } : h
     );
