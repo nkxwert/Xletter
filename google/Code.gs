@@ -67,6 +67,10 @@ function doPost(e){
     const [storedId,created,json]=sheet.getRange(n,1,1,3).getValues()[0]
     if(storedId===id){
      const value=JSON.parse(json)
+     if(e.parameter&&e.parameter.projection==='expiry'){
+      const {letterId,notice,unlimited,expires,hidden,deleteAt,deleted}=value
+      return send({ok:true,record:{letterId,notice,unlimited,expires,hidden,deleteAt,deleted,hasMeta:!!value.meta}})
+     }
      if(!value.createdAt&&created instanceof Date)value.createdAt=created.getTime()
      return send({ok:true,record:value})
     }

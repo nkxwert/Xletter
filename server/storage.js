@@ -20,10 +20,12 @@ function assetError(error){
 }
 // Apps Script returns the JSON via a temporary, read-only ContentService URL.
 // Never forward the POST body (including the shared secret) to a redirect.
-async function sheet(action,id,record,timeout=20000){
+async function sheet(action,id,record,timeout=20000,projection){
  const endpoint=new URL(process.env.APPS_SCRIPT_URL.trim())
  if(endpoint.origin!=='https://script.google.com'||endpoint.username||endpoint.password||
     !endpoint.pathname.endsWith('/exec'))throw new StorageError('SETUP')
+ // Older Apps Script deployments ignore this hint. Always filter the result on the server too.
+ if(action==='get'&&projection==='expiry')endpoint.searchParams.set('projection','expiry')
  const signal=AbortSignal.timeout(timeout)
  const options={method:'POST',redirect:'manual',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({secret:process.env.APPS_SCRIPT_SECRET,action,id,record})}

@@ -51,3 +51,18 @@ body .postOffice .prefBtn{background:#16453e;color:white;border-radius:18px;padd
  #scene #logo svg{width:24px}
 }
 .postOffice a.emailSupport,.postOffice button.savePrivate,#studio #saveOwner .savePrivate{display:block;text-align:center;width:100%;margin-top:16px;padding:12px;background:#e5efe9;color:#15493f;border-radius:12px;font-size:15px;font-weight:bold;text-decoration:none}
+#homeLinks{display:flex;align-items:center;justify-content:center;margin:16px auto;gap:4px;width:fit-content;border-radius:24px;background:#071831c9}
+#scene #homeLinks button{background:transparent;min-height:44px;padding:0 12px;gap:5px;margin:0;font-size:14px;white-space:nowrap}
+#scene #homeLinks svg{width:16px;height:16px}
+#homeLinks:before{content:'';width:1px;height:14px;background:#fff6;order:1}
+#homeLinks #example{order:2}
+#scene #checkExpiry{color:#ffdfad}
+body dialog.expiryLookup{width:min(92%,430px)}
+.expiryLookup label{display:block;color:#214a40;font-weight:bold}
+.expiryLookup input{letter-spacing:normal}
+.expiryLookup button:disabled{opacity:.65;cursor:wait}
+.expiryLookup .expiryResult:not(:empty){padding:14px;border-radius:12px;background:#f4eddd}
+.expiryLookup .expiryResult strong{display:block;font:700 19px/1.5 gowun,serif;color:#16483d}
+.expiryLookup .expiryResult small{margin:3px 0 0}
+#scene:has(~dialog[open]) #snow i{animation-play-state:paused}
+@media(max-width:350px){#scene #homeLinks button{font-size:13px;padding-inline:9px}}

@@ -20,7 +20,7 @@
 <meta property="og:site_name" content="Xletter">
 <meta property="og:title" content="편지">
 <meta property="og:description" content="소중한 사람에게 나만의 크리스마스 편지를 전해 보세요.">
-<link rel="stylesheet" href="community.css"><link rel="stylesheet" href="notes.css"><link rel="stylesheet" href="studio.css"><style>
+<link rel="stylesheet" href="community.css?v=2"><link rel="stylesheet" href="notes.css"><link rel="stylesheet" href="studio.css"><style>
 @font-face{font-family:holidayTitle;src:url(title.woff2) format("woff2");font-display:swap}
 @font-face{font-family:gowun;src:url(g.woff2) format("woff2");font-display:swap}
 @font-face{font-family:pen;src:url(p.woff2) format("woff2");font-display:swap}
@@ -39,8 +39,8 @@ dialog{border:1px solid #e0c6a1;border-radius:20px;background:#fffaef;color:#342
 <button id="seal" aria-label="예시 봉투 열기"></button>
 <main id="hero"><h1>크리스마스 편지</h1><p>소중한 사람에게 나만의 크리스마스 편지를 전해 보세요.</p>
 <button class="red"><svg viewBox="0 0 24 24"><path d="M3 21l5-1 13-13q2-2-1-4t-4 0L4 16zM14 5l5 5M4 16l4 4M13 21h8"/></svg>편지 쓰기</button>
-<div id="mailboxSlot"></div><button id="example">예시 편지 열어보기 <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></main><footer id="legal"></footer></div>
+<div id="mailboxSlot"></div><div id="homeLinks"><button id="checkExpiry" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>만료일 확인</button><button id="example">예시 편지 열어보기 <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></main><footer id="legal"></footer></div>
 <dialog id="guide" aria-label="이용 방법"><button class="close" aria-label="닫기">×</button><h2>이용 방법</h2><ol><li>디자인에서 편지지를 골라주세요.</li><li>글씨체를 고르거나 펜으로 직접 써보세요.</li><li>두 손가락이나 휠로 확대해서 읽어보세요.</li></ol><small>방향키로 이동하고 +와 −로 확대·축소합니다. 0은 화면에 맞춥니다. 편지는 이 브라우저에 자동 저장돼요. 공용 기기에서는 하단 저장 버튼을 눌러 임시 편지를 지워주세요. 보내기로 만든 링크는 누구나 열 수 있어요.</small><button class="red">편지 쓰기</button></dialog>
-<div id="studio" hidden></div><script src="app.js"></script>
+<div id="studio" hidden></div><script src="app.js?v=2"></script>
 </body>
 </html>

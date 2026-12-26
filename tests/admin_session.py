@@ -22,7 +22,7 @@ with sync_playwright() as p:
    assert body['time']==12345
    state['job']=None
   if action=='snapshot':
-   return route.fulfill(json={'ok':True,'result':{'count':3}})
+   return route.fulfill(json={'ok':True,'result':{'ok':True,'count':3}})
   if action=='inbox':
    return route.fulfill(json={'items':[{'id':'a'*64,'kind':'report','message':'QA REPORT','reply':'','time':123}], 'count':1,'total':1})
   if action=='review':return route.fulfill(status=401,json={'error':'LOGIN'})

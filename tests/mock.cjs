@@ -28,8 +28,8 @@ const ctx={
  ContentService:{MimeType:{JSON:'json'},createTextOutput:value=>({setMimeType:()=>JSON.parse(value)})}
 }
 vm.runInNewContext(fs.readFileSync('google/Code.gs','utf8'),ctx)
-const db=store(async(action,id,record)=>{
- const result=ctx.doPost({postData:{contents:JSON.stringify({action,id,record,secret:'test'})}})
+const db=store(async(action,id,record,timeout,projection)=>{
+ const result=ctx.doPost({parameter:{projection},postData:{contents:JSON.stringify({action,id,record,secret:'test'})}})
  if(!result.ok)throw Error('Sheets failed')
  return result.record
 },()=>({doc:id=>({delete:async()=>assets.delete(id),create:async v=>assets.set(id,v),get:async()=>({data:()=>assets.get(id)})})}))

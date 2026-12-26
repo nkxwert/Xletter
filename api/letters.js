@@ -2,6 +2,7 @@ const {community,actions,protectedActions,hash,token:newToken,policy}=require('.
 const turnstile=require('../server/turnstile')
 const {randomBytes,createHash}=require('node:crypto')
 const {store,StorageError}=require('../server/storage')
+const {expiryInfo}=require('../server/expiry')
 const valid=require('../lib/validate.cjs')
 function encrypted(v){
  const box=(s,max)=>typeof s==='string'&&s.length>=40&&s.length<=max&&/^[-_A-Za-z0-9]+$/.test(s)
@@ -9,14 +10,18 @@ function encrypted(v){
   (v.image===''||box(v.image,1266667))
 }
 const buckets=new Map()
-function limited(req){
+function limited(req,expiry){
  const addr=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress
  const now=Date.now()
- for(const [key,b] of buckets)if(b.until<now)buckets.delete(key)
- const key=req.method+addr
+ // Fixed windows are inserted in expiry order.
+ for(const [key,b] of buckets){
+  if(b.until>now)break
+  buckets.delete(key)
+ }
+ const key=(expiry?'expiry':req.method)+addr
  if(!buckets.has(key)&&buckets.size>=10000)return true
  if(!buckets.has(key))buckets.set(key,{count:0,until:now+60000})
- return ++buckets.get(key).count>(req.method==='POST'?10:90)
+ return ++buckets.get(key).count>(expiry?15:req.method==='POST'?10:90)
 }
 function handler(db=store(),{randomMailbox}=require('../features.json')){
  return async(req,res)=>{
@@ -24,14 +29,16 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   const fail=(status,error)=>res.status(status).json({error})
   if(!['GET','POST'].includes(req.method))return fail(405,'METHOD')
   if(['cross-site','same-site'].includes(req.headers['sec-fetch-site']))return fail(403,'DENIED')
-  if(req.method==='GET'&&req.query.config==='turnstile'){
+  if(req.method==='GET'&&req.query.config==='turnstile'&&req.query.action===undefined){
    const settings=turnstile.config()
    return res.status(settings.error?503:200).json(settings)
   }
   const action=req.query?.action
-  if(action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
-  if(action&&!randomMailbox&&!['contact','ticket','delete','manage','cancelDelete'].includes(action))return fail(404,'DISABLED')
-  if(limited(req))return fail(429,'RATE')
+  const expiry=action==='expiry'&&req.method==='GET'
+  if(expiry&&Object.keys(req.query).length!==1)return fail(400,'INVALID')
+  if(!expiry&&action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
+  if(!expiry&&action&&!randomMailbox&&!['contact','ticket','delete','manage','cancelDelete'].includes(action))return fail(404,'DISABLED')
+  if(limited(req,expiry))return fail(429,'RATE')
   const write=req.method==='POST'
   const minutes=req.headers['x-letter-minutes']??'129600'
   if(write&&!action&&minutes!=='never'&&
@@ -61,6 +68,11 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   }
   const id=createHash('sha256').update(token).digest('hex')
   try{
+   if(expiry){
+    const row=await db.operation('get',id,undefined,20000,'expiry')
+    const info=expiryInfo(row,id)
+    return info?res.status(200).json(info):fail(404,'MISSING')
+   }
    if(action){
     const result=await community(db,action,req)
     if(result.invalid)return fail(400,'INVALID')
