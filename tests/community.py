@@ -8,6 +8,7 @@ with sync_playwright() as p:
     root='http://127.0.0.1:3189/'
     t.add_init_script('AbortSignal.timeout=undefined')
     t.goto(root)
+    t.wait_for_selector('#hero')
     t.evaluate('document.fonts.ready')
     assert t.evaluate('document.fonts.check("42px holidayTitle")')
     assert not t.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(g|p)\\.(ttf|woff2)$/.test(r.name))")

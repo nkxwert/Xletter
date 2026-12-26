@@ -27,3 +27,11 @@
 }
 .postOffice p.waiting{color:#265146;font-size:15px;width:100%;background:#e8f0e9;padding:12px;border-radius:12px}
 #scene[data-design] #homeLinks #checkExpiry{color:inherit}
+.postOffice .welcomeLetter{text-align:center;background:linear-gradient(#f5e6cb,#f9edd9);padding:14px}
+.postOffice button.letterSeal:not(.red,.close){font-size:16px;font-weight:bold;text-decoration:none;display:flex;margin:4px auto}
+.letterSeal:before{content:'';background:url(airmail.svg) center/contain no-repeat;width:52px;height:36px}
+.welcomeLetter .letterSeal[aria-expanded=false]{flex-direction:column;gap:4px}
+.welcomeLetter .letterSeal[aria-expanded=false]:before{width:158px;height:94px}
+.welcomeLetter .randomBody{text-align:left;font-family:gowun,serif;font-size:17px;background:#fffaf0;line-height:1.8}
+.postOffice .welcomeLetter small{display:block;margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.postOffice .randomBody{animation:appear .25s ease-out}}

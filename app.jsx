@@ -256,6 +256,7 @@ function loadFailed(missing=false){
 $('#cancel').onclick=()=>{requestId++;studio.querySelector('nav').inert=false;$('#loading').hidden=true;home()}
 window.sample=async()=>{
  route('#sample')
+ studio.classList.add('sampling')
  const id=++requestId
  studio.hidden=false
  document.querySelector('#scene').hidden=true
@@ -275,7 +276,7 @@ window.sample=async()=>{
  }catch{
   if(id!==requestId)return
   loadFailed()
- }finally{studio.querySelector('nav').inert=false}
+ }finally{studio.classList.remove('sampling');studio.querySelector('nav').inert=false}
 }
 const sampleText='To. 나의 소중한 친구에게\n\n메리 크리스마스!\n\n올해 첫눈이 오던 날,\n같이 눈사람을 만들던 때가 생각났어.\n네가 둘러 준 빨간 목도리 기억나?\n\n올겨울에도 우리 꼭 만나자.\n따뜻한 연말 보내!\n\n                                 유진이가'
 $('#back').onclick=()=>{
@@ -677,13 +678,14 @@ async function openEditor(){
  studio.hidden=false
  if(opened){enterEditor();return}
  starting=true
+ studio.classList.add('starting')
  studio.querySelector('nav').inert=true
  try{
   draftRecord=await draft()
   if(draftRecord){await restoreDraft();return}
   useSiteBackground()
  }catch(e){draftError(e)}
- finally{studio.querySelector('nav').inert=false}
+ finally{studio.classList.remove('starting');studio.querySelector('nav').inert=false}
  enterEditor()
 }
 draftButton.onclick=async()=>{await flushDraft();showDraftDialog(false)}
@@ -782,10 +784,7 @@ async function receive(id){
   loadFailed(e.message==='MISSING')
  }
 }
-new MutationObserver(()=>{
- if(activeEditor())useSiteBackground()
-}).observe(document.querySelector('#scene'),{attributes:true,attributeFilter:['data-design']})
-initCommunity()
+const homeReady=initCommunity()
 window.addEventListener('keydown',e=>{
  if(opening){
   if(e.key==='Escape')finishOpening()
@@ -799,5 +798,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='0')reset()
 })
 if(location.hash.startsWith('#l/'))receive(location.hash.slice(3))
-else if(location.hash==='#write')window.start()
-else if(location.hash==='#sample')window.sample()
+else homeReady.then(()=>{
+ if(location.hash==='#write')window.start()
+ else if(location.hash==='#sample')window.sample()
+})
