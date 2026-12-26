@@ -38,5 +38,5 @@ with sync_playwright() as p:
  t.add_init_script('Date.now = () => new Date().getTime()+8*86400000')
  t.reload();t.wait_for_selector('.ln-bar')
  assert t.is_hidden('#draftDialog') and not t.input_value('textarea')
- assert requests==[('GET',url+'api/letters?config=mailbox',None)],requests
+ assert requests and all(r==('GET',url+'api/letters?config=mailbox',None) for r in requests),requests
  print('Local-only draft, restore, conflict and deletion OK')

@@ -1,0 +1,29 @@
+#scene[data-design]{--accent:#a83f2c;--rim:#ca6353;--shade:#6a291f;--quiet:#26465a;color:#203b49;background:#fff6e4}
+#scene[data-design]:before{display:block;mask:none;background:radial-gradient(ellipse at center,#fffbef 28%,transparent 85%),repeating-linear-gradient(35deg,#a5844709 0 1px,transparent 1px 4px),#ebd4b4}
+#scene[data-design]:after{display:block;mask:none;bottom:auto;height:7px;background:repeating-linear-gradient(125deg,#ab4232 0 16px,#fff6e4 16px 25px,#315879 25px 41px,#fff6e4 41px 50px)}
+#scene[data-design] #snow,#scene[data-design] #flakes{display:none}
+#scene[data-design] #logo svg{color:var(--accent)}
+#scene[data-design] #seal{background:url(airmail.svg) center/contain no-repeat;width: min(72%,370px);left:50%;translate:-50% 0;top:13%;height:23%}
+#scene[data-design] h1{font-family:gowun,serif;font-size:clamp(32px,min(8.8vw,7.7vh),78px);font-weight:700;text-shadow:none;letter-spacing:-.07em}
+#scene[data-design] #hero p{color:inherit;word-break:keep-all;text-wrap:balance}
+#scene[data-design] #hero>.red{background:var(--accent);border-color:var(--rim);box-shadow:0 4px var(--shade),0 10px 24px #492a251a}
+#scene[data-design] #homeLinks,#scene[data-design] #legal{background:none;color:var(--quiet)}
+#scene[data-design] #homeLinks:before{background:currentColor;opacity:.35}
+#scene[data-design] #mailbox{background:var(--quiet);border:0;color:#fff8ec}
+#scene[data-design=moon]{--accent:#6f508b;--rim:#b593cf;--shade:#322341;--quiet:#eee6ff;color:#fff3d4;background:#171e42}
+#scene[data-design=moon]:before{background:radial-gradient(circle at 78% 16%,#fff2cb 0 3.3vmin,#ffeabb24 3.5vmin,transparent 15vmin),radial-gradient(1px 1px at 30% 25%,#fff9,transparent) 0 0/71px 91px,radial-gradient(2px 2px at 10% 70%,#fff9,transparent) 0 0/137px 143px,linear-gradient(163deg,#141d40 5%,#463766 64%,#936587)}
+#scene[data-design=moon]:after{display:none}
+#scene[data-design=moon] #mailbox{color:#38284c}
+#scene[data-design=moon] #logo svg{color:#ffcd88}
+#scene:has(#mailbox){min-height:750px!important}
+#scene[data-design]:has(#mailbox) #hero{display:flex;flex-direction:column;align-items:center}
+#scene[data-design]:has(#mailbox) #mailboxSlot{position:static;order:0}
+#scene[data-design]:has(#mailbox) #mailbox{margin:0 0 14px;padding:14px 34px;font-weight:bold;font-size:18px}
+#scene[data-design]:has(#mailbox) #hero>.red{order:1;background:none;box-shadow:none;border:1px solid currentColor;color:inherit;height:44px;font-size:16px}
+#scene[data-design] #homeLinks{order:2;margin:10px auto}
+@media(max-aspect-ratio:11/10),(max-width:550px){
+ #scene[data-design] #seal{top:11%;height:18%}
+ #scene[data-design] #hero{top:31%}
+}
+.postOffice p.waiting{color:#265146;font-size:15px;width:100%;background:#e8f0e9;padding:12px;border-radius:12px}
+#scene[data-design] #homeLinks #checkExpiry{color:inherit}

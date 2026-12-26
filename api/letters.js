@@ -22,8 +22,9 @@ function limited(req,scope,buckets){
  if(!buckets.has(key))buckets.set(key,{count:0,until:now+60000})
  return ++buckets.get(key).count>(scope==='expiry'?15:req.method==='POST'?10:90)
 }
-function handler(db=store(),{randomMailbox=require('../server/mailbox').enabled}={}){
- const isOpen=async()=>typeof randomMailbox==='function'?await randomMailbox()===true:randomMailbox===true
+function handler(db=store(),{randomMailbox}={}){
+ const settings=randomMailbox===undefined?require('../server/mailbox').publicSettings:
+  async()=>({randomMailbox:typeof randomMailbox==='function'?await randomMailbox()===true:randomMailbox===true,design:'christmas'})
  const buckets=new Map()
  let pending
  return async(req,res)=>{
@@ -43,10 +44,10 @@ function handler(db=store(),{randomMailbox=require('../server/mailbox').enabled}
   const exchange=!expiry&&action&&!['contact','ticket','delete','manage','cancelDelete'].includes(action)
   if(limited(req,expiry?'expiry':menu?'menu':exchange?'exchange':req.method,buckets))return fail(429,'RATE')
   if(menu){
-   pending??=isOpen().finally(()=>{pending=null})
-   return res.status(200).json({randomMailbox:await pending})
+   pending??=settings().finally(()=>{pending=null})
+   return res.status(200).json(await pending)
   }
-  if(exchange&&!await isOpen())return fail(404,'DISABLED')
+  if(exchange&&!(await settings()).randomMailbox)return fail(404,'DISABLED')
   const write=req.method==='POST'
   const minutes=req.headers['x-letter-minutes']??'129600'
   if(write&&!action&&minutes!=='never'&&

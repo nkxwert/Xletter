@@ -47,3 +47,11 @@ progress{height:12px;margin:8px 0}
 .warn{color:#9a2e32}
 aside{background:#eff3ef;color:#1c463b;padding:12px 16px;border-radius:10px;margin:12px 0}
 aside[role=status]{position:sticky;top:8px;z-index:1}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.themes button{padding:5px 3px 9px;font-size:13px;letter-spacing:-.04em}
+.themes button[aria-pressed=true]{outline:2px solid #19654f;background:#ebf5ef}
+.swatch{display:block;height:82px;border-radius:6px;margin-bottom:8px}
+.swatch.christmas{background:url(night.webp) center 22% /cover}
+.swatch.airmail{background:url(airmail.svg) center/82% 82% no-repeat,#f8e7c7}
+.swatch.moon{background:url(airmail.svg) center/82% 82% no-repeat,linear-gradient(#222554,#825b91)}
+@media(max-width:420px){nav button{padding-inline:3px}}

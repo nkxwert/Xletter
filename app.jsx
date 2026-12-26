@@ -217,6 +217,7 @@ let requestId=0
 async function fetchSample(){
  // Replace this mock with the Apps Script request once the backend is connected.
  await Promise.all([document.fonts.load('36px pen'),new Promise(done=>setTimeout(done,1250))])
+ if(document.querySelector('#scene').dataset.design)return 'To. 소중한 친구에게\n\n오늘은 네가 좋아하던 노래가 들려서\n집에 오는 길에 한참을 걸었어.\n\n문득 네 하루가 궁금해졌어.\n요즘은 어떤 노래를 듣고 있어?\n\n다음에 만날 땐 같이 산책하자.\n\n늘 네 편인 친구가'
  return sampleText
 }
 function toggleMenu(open){
@@ -269,7 +270,7 @@ window.sample=async()=>{
   if(id!==requestId)return
   $('#demo').textContent=text
   savedTheme=theme;savedSize=[W,H];dimensions(640,880)
-  decorate(0);setMode('sample');reset()
+  decorate(document.querySelector('#scene').dataset.design?3:0);setMode('sample');reset()
   $('#loading').hidden=true;unseal()
  }catch{
   if(id!==requestId)return
@@ -602,7 +603,7 @@ async function sendLetter(){
 }
 $('#retry').onclick=sendLetter
 $('#nativeShare').onclick=async()=>{
- try{await navigator.share({title:'편지',text:'크리스마스 편지가 도착했어요.',url:link.value})}
+ try{await navigator.share({title:'편지',text:'편지가 도착했어요.',url:link.value})}
  catch(error){if(error.name!=='AbortError')status.textContent='공유 메뉴를 열 수 없어요. 링크를 복사해 주세요.'}
 }
 copy.onclick=async()=>{
@@ -660,6 +661,15 @@ function enterEditor(){
  opened=true;starting=false;restoring=false
  setMode('pen');reset();reveal()
 }
+function useSiteBackground(){
+ const design=document.querySelector('#scene').dataset.design
+ if(!design||draftRecord||changes||received)return
+ decorate(design==='moon'?3:2)
+ if(design==='moon')choose(choices.children[1],backgrounds[1])
+ else{$('#solid').value='#ccac85';choose($('#solid'),'#ccac85')}
+ $('#motion input').checked=false
+ snowToggle()
+}
 async function openEditor(){
  if(starting)return
  route('#write')
@@ -671,6 +681,7 @@ async function openEditor(){
  try{
   draftRecord=await draft()
   if(draftRecord){await restoreDraft();return}
+  useSiteBackground()
  }catch(e){draftError(e)}
  finally{studio.querySelector('nav').inert=false}
  enterEditor()
@@ -771,6 +782,9 @@ async function receive(id){
   loadFailed(e.message==='MISSING')
  }
 }
+new MutationObserver(()=>{
+ if(activeEditor())useSiteBackground()
+}).observe(document.querySelector('#scene'),{attributes:true,attributeFilter:['data-design']})
 initCommunity()
 window.addEventListener('keydown',e=>{
  if(opening){

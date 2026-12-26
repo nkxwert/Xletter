@@ -1,3 +1,5 @@
+import {homeCopy} from './lib/siteDesign'
+import themes from './themes.json'
 import './lib/buttons'
 import driveStatus from './lib/driveStatus.cjs'
 import {useState,useEffect,useRef} from 'react'
@@ -5,7 +7,7 @@ import {createRoot} from 'react-dom/client'
 if(location.search||location.hash)history.replaceState(null,'',location.pathname)
 const date=n=>n?new Date(n).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'없음'
 const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':(n/1048576).toFixed(1)+' MB'
-const labels={mailbox:'랜덤 우체통',cancelJob:'대기 취소',snapshot:'지금 백업하기',check:'저장소 확인',copyAll:'전체 복사',copy:'복사',drill:'복구 연습',verify:'검증',trash:'휴지통',protect:'보호 변경',settings:'설정 저장',review:'처리',inbox:'접수함',login:'로그인',denied:'인증 실패',restore:'격리 복구',export:'내보내기'}
+const labels={design:'사이트 디자인',mailbox:'랜덤 우체통',cancelJob:'대기 취소',snapshot:'지금 백업하기',check:'저장소 확인',copyAll:'전체 복사',copy:'복사',drill:'복구 연습',verify:'검증',trash:'휴지통',protect:'보호 변경',settings:'설정 저장',review:'처리',inbox:'접수함',login:'로그인',denied:'인증 실패',restore:'격리 복구',export:'내보내기'}
 const descriptions={cancelJob:'아직 실행하지 않은 요청만 취소합니다.',protect:'백업 보호 상태를 변경합니다. 보호를 해제하면 설정한 보관 기간이 지난 뒤 자동 이동 대상이 될 수 있어요.',copy:'다른 계정에 기준본까지 복사합니다. 원본은 유지됩니다.',copyAll:'현재 기본 저장소의 모든 백업을 다른 계정으로 복사합니다.',drill:'최신 삭제 기록을 대조해 복구 가능한 편지 수만 확인합니다.',trash:'이 백업의 모든 사본을 Drive 휴지통으로 옮깁니다. Google이 휴지통에서 영구 삭제할 수 있습니다.',verify:'암호화 파일과 첨부물의 무결성을 검사합니다.',snapshot:'기본 저장소에 전체 백업을 요청합니다.',approve:'작성자 권한을 확인했나요? 접수 후 10일이 지나면 삭제 대상이 됩니다.',dismiss:'다른 신고도 검토했나요? 숨김 해제 후 링크로 다시 열 수 있습니다.',hide:'편지를 숨깁니다.',revoke:'삭제 승인을 취소합니다.'}
 const failure=r=>[r.drive&&'Drive '+r.drive,r.error,driveStatus[r.error]].filter(Boolean).join(' · ')
 const errors={BACKUP_SETUP:'Vercel의 백업 설정을 확인하세요. 아직 실행되지 않았어요.',SETUP:'관리자 계정과 저장소 설정이 필요해요.',SCRIPT:'Apps Script 관리자 연결을 확인해 주세요.',BUSY:'진행 중인 작업이 끝난 뒤 다시 시도해 주세요.',VERIFY:'저장소 확인을 먼저 실행해 주세요.',INVALID:'입력값을 확인해 주세요.',FAILED:'설정과 권한을 확인해 주세요.',OTP:'새 인증 코드를 입력하세요. 5회 실패 시 5분 후 다시 시도하세요.',LOGIN:'등록된 Google 계정으로 로그인하세요.'}
@@ -34,6 +36,20 @@ function Inbox({box,run}){
  <textarea name="reply" aria-label="답변" defaultValue={item.reply} placeholder="답변 작성" required maxLength={1500}/>
  <div className="actions"><button className="on">답변 저장</button>
  {(item.kind==='removal'?[[item.approved?'revoke':'approve',item.approved?'승인 취소':'삭제 승인']]:item.kind==='report'?[['hide','숨김'],['dismiss','숨김 해제']]:[]).map(([decision,title])=><button type="button" key={decision} onClick={()=>run('review',{id:item.id,decision})}>{title}</button>)}</div></form></article>)}</section>
+}
+function Design({current,run,busy,open}){
+ const [selected,select]=useState(current)
+ const {title,intro}=homeCopy(selected,open)
+ return <section><h2>사이트 디자인</h2><p>현재 디자인 · {themes[current].name}</p>
+ <div className="themes">{Object.entries(themes).map(([id,t])=>
+  <button key={id} aria-pressed={selected===id} disabled={busy} onClick={()=>select(id)}>
+   <span className={'swatch '+id} aria-hidden="true"/>{t.name}
+  </button>)}</div>
+ <article><strong>Xletter</strong><h2>{title}</h2><p>{intro}</p></article>
+ <small>홈과 새 편지의 기본 배경이 바뀌어요. 기존 편지와 임시저장, 랜덤 우체통 공개 설정은 유지돼요.</small>
+ <div className="actions"><button className="on" disabled={busy||selected===current} onClick={()=>{
+ if(confirm(themes[selected].name+' 디자인을 모든 방문자에게 적용할까요?'))run('design',{design:selected})
+ }}>디자인 적용</button></div></section>
 }
 function App(){
  const version=useRef(0)
@@ -98,6 +114,7 @@ function App(){
    }
    if(await refresh()){
     if(result.result?.ok)msg(labels[action]+' 완료'+(result.result.count!=null?' · '+result.result.count+'건':''))
+    else if(action==='design')msg('사이트 디자인을 적용했어요.')
     else if(action==='mailbox')msg(body.enabled?'랜덤 우체통을 켰어요.':'랜덤 우체통을 껐어요.')
     else if(['settings','review','protect'].includes(action))msg('변경 사항을 저장했어요.')
    }
@@ -114,7 +131,7 @@ function App(){
    <button className="on" disabled={!!busy}>확인</button></form>:error==='LOGIN'?<a className="login" href="/api/admin?action=login">Google 로그인</a>:error?<button onClick={refresh}>다시 시도</button>:null}
  </main>
  return <><header><strong>Xletter</strong><button disabled={!!busy} onClick={()=>run('logout')}>로그아웃</button></header>
- <nav>{['백업','접수함','기록'].map((t,i)=><button key={i} aria-current={i===tab?'page':undefined} disabled={!!busy} onClick={()=>{tabTo(i);show(null);msg('');history.replaceState(null,'',i===0?'/admin/backups':'/admin')}}>{t}</button>)}</nav>
+ <nav>{['백업','접수함','기록','디자인'].map((t,i)=><button key={i} aria-current={i===tab?'page':undefined} disabled={!!busy} onClick={()=>{tabTo(i);show(null);msg('');history.replaceState(null,'',i===0?'/admin/backups':'/admin')}}>{t}</button>)}</nav>
  {(busy||error)&&<aside role="status">{busy?(labels[busy]||'요청')+' 처리 중…':errors[error]||error}</aside>}
  {tab===0?<><section className="hero"><small>최근 백업 {data.lastDrive&&'· Drive '+data.lastDrive}</small><h1>{date(data.lastSuccess)}</h1><p>수동 백업 · Drive {s.primary}</p>
  {job&&<><b>{labels[job.type]} · {job.progress?job.progress+'%':'이전 대기 요청'}</b><progress value={job.progress} max="100"/></>}
@@ -146,7 +163,7 @@ function App(){
  onClick={()=>{if(confirm(data.randomMailbox?'랜덤 우체통을 끌까요? 기존 글은 보관 기간까지 유지돼요.':'홈에 랜덤 우체통을 공개하고 익명 편지 접수를 시작할까요?'))run('mailbox',{enabled:!data.randomMailbox})}}>
  {data.randomMailbox?'켜짐':'꺼짐'}</button></div>
  <small>켜면 홈에 표시돼요. 글은 RandomLetters 시트에서 승인한 뒤 교환돼요.</small></section>
- <Inbox box={box} run={run}/></>:<section><h2>최근 관리 기록</h2>{audit.map((a,i)=><article key={i}>{labels[a.action]||a.action} {a.ok===true?'완료':a.error} {a.count!=null&&a.count+'건'}<small>{date(a.time)} {a.target?.slice(0,8)} {a.decision}</small></article>)}</section>}
+ <Inbox box={box} run={run}/></>:tab===3?<Design open={data.randomMailbox} key={data.design} current={data.design||'christmas'} run={run} busy={!!busy}/>:<section><h2>최근 관리 기록</h2>{audit.map((a,i)=><article key={i}>{labels[a.action]||a.action} {a.ok===true?'완료':a.error} {a.count!=null&&a.count+'건'}<small>{date(a.time)} {a.target?.slice(0,8)} {a.decision}</small></article>)}</section>}
  </>
 }
 createRoot(document.querySelector('#admin')).render(<App/>)
