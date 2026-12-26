@@ -9,6 +9,7 @@ function missing(s,env=process.env,action='snapshot'){
  }
  return names.filter(k=>{
   if(k==='BACKUP_POLICY_APPROVED')return env[k]!=='yes'
+  if(k==='SOURCE_ACCOUNT_JSON'&&env.SOURCE_ACCOUNT_BASE64?.trim())return false
   if(k==='BACKUP_KEY')return Buffer.from(env[k]||'','base64').length!==32
   const value=env[k]||env[{REPORTS_ID:'Reports_ID',RANDOMLETTERS_ID:'RandomLetters_ID'}[k]]
   return !value?.trim()

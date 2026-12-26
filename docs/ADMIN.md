@@ -51,6 +51,16 @@ admin은 허용 계정 이메일과 SUB를 기록합니다. A와 B는 각 계정
 
 ## 3. 관리자 수동 백업
 
+**안드로이드 일괄 등록** · 기존 Termux에서 아래 명령을 실행합니다.
+
+```sh
+cd ~/Xletter && git pull --ff-only && bash backup/phone-env.sh
+```
+
+처음 다운로드 폴더 권한이 필요하면 termux-setup-storage를 실행하고 위 명령을 다시 실행합니다. 기존 xletter-backup-reader 계정 JSON과 백업용 OAuth 웹 클라이언트 JSON을 번호로 선택하세요. OAuth 파일이 없으면 Enter를 누르고 기존 클라이언트 정보를 사용합니다. 스프레드시트 주소를 입력하면 지정한 세 탭의 이름과 ID만 조회합니다. BACKUP_KEY와 Drive A 연결 정보는 Termux의 기존 파일에서 가져옵니다.
+
+Vercel 프로젝트의 Settings → Environment Variables에서 Production만 선택하고 Import .env로 Termux → xletter-private의 새 backup-….env를 가져옵니다. 적용 범위와 항목을 검토한 뒤 저장하고 Redeploy합니다. 기존 관리자 설정은 그대로 유지됩니다. SOURCE_ACCOUNT_BASE64는 읽기 계정 JSON을 한 줄로 옮기기 위한 값이며 비밀 키를 포함합니다. 가져온 뒤 임시 .env만 안전하게 삭제하고 기존 키 원본은 보관하세요. Discord와 Drive B는 선택 사항입니다.
+
 일반 편지 본문과 신고 내용까지 백업 대상입니다. 실제 백업에 앞서 이용자 고지, 보관 기한, 삭제 요청 시 이전 백업의 파기 방식과 기한, 접근 권한, 국외 처리, 복구 키 보관 책임자를 확정하세요. 개별 편지 삭제는 과거 암호화 파일에서 즉시 지워지지 않습니다. 이 정책과 고지를 적용하기 전에는 아래 승인 변수를 설정하지 마세요.
 
 Vercel → Xletter → Settings → Environment Variables에서 아래 값을 **Production에만** 등록하고 다시 배포하세요. 관리실의 백업 설정 필요 항목에서 누락된 이름을 확인할 수 있습니다. 기존 GitHub Secrets의 값은 읽어 올 수 없으므로 원래 보관한 값을 사용하세요. Google Drive 폴더나 기존 백업 키를 새로 만들 필요가 없습니다.

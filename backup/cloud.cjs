@@ -2,7 +2,7 @@ const {GoogleAuth,OAuth2Client}=require('google-auth-library')
 const {tables}=require('./archive.cjs')
 const env=process.env
 function source(){
- const credentials=JSON.parse(env.SOURCE_ACCOUNT_JSON)
+ const credentials=JSON.parse(env.SOURCE_ACCOUNT_BASE64?.trim()?Buffer.from(env.SOURCE_ACCOUNT_BASE64,'base64').toString('utf8'):env.SOURCE_ACCOUNT_JSON)
  const auth=new GoogleAuth({credentials,scopes:['https://www.googleapis.com/auth/spreadsheets.readonly']})
  const {initializeApp,cert,getApps}=require('firebase-admin/app')
  const app=getApps().find(a=>a.name==='source')||initializeApp({credential:cert(credentials),projectId:env.ASSET_PROJECT},'source')
