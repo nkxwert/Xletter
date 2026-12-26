@@ -11,6 +11,7 @@ with sync_playwright() as p:
  def mock(route):
   req=route.request
   if req.method=='GET':
+   assert req.url.endswith('/api/admin?action=status')
    if not actions:return route.fulfill(status=403,json={'error':'OTP'})
    return route.fulfill(json=state)
   assert req.headers.get('x-admin')=='1'
@@ -24,7 +25,7 @@ with sync_playwright() as p:
    return route.fulfill(json={'items':[{'id':'a'*64,'kind':'report','message':'QA REPORT','reply':'','time':123}], 'count':1,'total':1})
   if action=='review':return route.fulfill(status=401,json={'error':'LOGIN'})
   route.fulfill(json={'ok':True})
- page.route('**/api/admin',mock)
+ page.route('**/api/admin*',mock)
  page.goto('http://127.0.0.1:3189/admin')
  page.fill('input[name=code]','123456')
  page.get_by_role('button',name='확인',exact=True).click()

@@ -40,6 +40,8 @@ test('admin sign-in, second factor, session rotation, replay block and queue con
   await api(req,res)
   return res
  }
+ assert.equal((await call()).value.error,'LOGIN')
+ assert.equal((await call('unknown')).code,403)
  assert.equal((await call('status')).code,401)
  const callback=async()=>call('callback',null,{state:(await call('login')).value,code:'test'})
  payload.email_verified=false
@@ -63,5 +65,7 @@ test('admin sign-in, second factor, session rotation, replay block and queue con
  session.verified-=301000
  assert.equal((await call('snapshot',{})).value.error,'OTP')
  assert.equal((await call('logout',{})).code,200)
+ assert.equal((await call()).value.error,'LOGIN')
+ assert.equal((await call('unknown')).code,403)
  assert.equal((await call('status')).code,401)
 })

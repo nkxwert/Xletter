@@ -15,7 +15,7 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
  if(!['ADMIN_GOOGLE_ID','ADMIN_GOOGLE_SECRET','ADMIN_EMAIL','ADMIN_SUB','ADMIN_TOTP','CONTROL_SERVICE_ACCOUNT_JSON'].every(k=>env[k])||
  env.ADMIN_TOTP.length<32)return send(503,{error:'SETUP'})
  if(req.headers.host!=='xletter.kro.kr')return deny()
- const post=req.method==='POST',b=req.body||{},action=post?b.action:req.query.action
+ const post=req.method==='POST',b=req.body||{},action=post?b.action:(req.query.action??'status')
  if(post?(req.headers.origin!==origin||req.headers['x-admin']!=='1'||req.headers['content-type']!=='application/json'||JSON.stringify(b).length>10000):
  (req.method!=='GET'||!['login','callback','status'].includes(action)))return deny()
  try{

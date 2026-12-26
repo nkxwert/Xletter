@@ -42,7 +42,7 @@ function Inbox({box,run}){
 function App(){
  const [data,set]=useState(demo?sample:null),[tab,tabTo]=useState(location.pathname.endsWith('backups')?1:0),[box,show]=useState(null),[error,msg]=useState(''),[busy,wait]=useState(false)
  async function api(body){
-  const r=await fetch('/api/admin',{cache:'no-store',redirect:'error',mode:'same-origin',signal:AbortSignal.timeout(30000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Admin':'1'},body:JSON.stringify(body)}:{})})
+  const r=await fetch(body?'/api/admin':'/api/admin?action=status',{cache:'no-store',redirect:'error',mode:'same-origin',signal:AbortSignal.timeout(30000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Admin':'1'},body:JSON.stringify(body)}:{})})
   const result=await r.json()
   if(!r.ok)throw Error(result.error)
   return result
