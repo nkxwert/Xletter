@@ -32,3 +32,14 @@ test('phone import assembles a private file and only enables backup with approva
  assert.throws(()=>serialize({KEY:'test\nOTHER=unsafe'}))
  await assert.rejects(prepare(dir,env,async()=>{throw Error('private')}),e=>!e.message.includes('private'))
 })
+test('mobile sheet links and sanitized Sheets diagnostics',()=>{
+ const {diagnostic}=require('../backup/phone-env.cjs')
+ for(const url of ['https://docs.google.com/spreadsheets/u/1/d/examplebook1/edit','https://docs.google.com/spreadsheets/d/u/0/examplebook1/edit','https://drive.google.com/open?id=examplebook1','BOOK_ID=examplebook1']){
+  assert.equal(sheetId(url),'examplebook1')
+ }
+ for(const [status,reason,code] of [[403,'SERVICE_DISABLED','API_OFF'],[403,'forbidden','ACCESS'],[404,'','NOT_FOUND'],[429,'','LIMIT'],[401,'','AUTH'],[500,'','GOOGLE']]){
+  const msg=diagnostic({response:{status,data:{error:{message:'private',details:[{reason}]}}}},'test-project')
+  assert(msg.startsWith(code))
+  assert(!msg.includes('private'))
+ }
+})
