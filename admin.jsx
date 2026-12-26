@@ -1,13 +1,11 @@
-import {useState,useEffect} from 'react'
+import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-const demo=new URLSearchParams(location.search).get('demo')==='1'
+if(location.search||location.hash)history.replaceState(null,'',location.pathname)
 const date=n=>n?new Date(n).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'없음'
-const mb=n=>(n/1048576).toFixed(1)+' MB'
+const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':(n/1048576).toFixed(1)+' MB'
 const labels={cancelJob:'대기 취소',snapshot:'지금 백업하기',check:'저장소 확인',copyAll:'전체 복사',copy:'복사',drill:'복구 연습',verify:'검증',trash:'휴지통',protect:'보호 변경',settings:'설정 저장',review:'처리',inbox:'접수함',login:'로그인',denied:'인증 실패',restore:'격리 복구',export:'내보내기'}
 const descriptions={cancelJob:'아직 실행하지 않은 요청만 취소합니다.',protect:'백업 보호 상태를 변경합니다. 보호를 해제하면 설정한 보관 기간이 지난 뒤 자동 이동 대상이 될 수 있어요.',copy:'다른 계정에 기준본까지 복사합니다. 원본은 유지됩니다.',copyAll:'현재 기본 저장소의 모든 백업을 다른 계정으로 복사합니다.',drill:'최신 삭제 기록을 대조해 복구 가능한 편지 수만 확인합니다.',trash:'이 백업의 모든 사본을 Drive 휴지통으로 옮깁니다. Google이 휴지통에서 영구 삭제할 수 있습니다.',verify:'암호화 파일과 첨부물의 무결성을 검사합니다.',snapshot:'기본 저장소에 전체 백업을 요청합니다.',approve:'작성자 권한을 확인했나요? 접수 후 10일이 지나면 삭제 대상이 됩니다.',dismiss:'다른 신고도 검토했나요? 숨김 해제 후 링크로 다시 열 수 있습니다.',hide:'편지를 숨깁니다.',revoke:'삭제 승인을 취소합니다.'}
-const errors={SETUP:'관리자 계정과 저장소 설정이 필요해요.',SCRIPT:'Apps Script 관리자 연결을 확인해 주세요.',BUSY:'진행 중인 작업이 끝난 뒤 다시 시도해 주세요.',VERIFY:'저장소 확인을 먼저 실행해 주세요.',INVALID:'입력값을 확인해 주세요.',FAILED:'설정과 권한을 확인해 주세요.',OTP:'새 인증 코드를 입력하세요. 5회 실패 시 5분 후 다시 시도하세요.',LOGIN:'허용된 Google 계정으로 로그인하세요.'}
-const now=Date.now()
-const sample={settings:{primary:'A',maintenance:false,mirror:false,mode:'mixed',automatic:true,hour:2,minute:0,period:'daily',weekday:1,days:0,autoTrash:false,subscription:''},lastSuccess:now-3600000,next:now+82800000,capacity:{A:{limit:100e9,used:38e9},B:{limit:15e9,used:2e9}},archives:[0,1,2].map(i=>({id:i+'abcdefg',time:now-3600000-86400000*i,locations:['A'],parent:i===2?'':'prev',counts:{Xletter:128-i},protected:i===2,size:1150000*(i+1)})),audit:[{time:now-3600000,action:'snapshot',ok:true,count:128}]}
+const errors={SETUP:'관리자 계정과 저장소 설정이 필요해요.',SCRIPT:'Apps Script 관리자 연결을 확인해 주세요.',BUSY:'진행 중인 작업이 끝난 뒤 다시 시도해 주세요.',VERIFY:'저장소 확인을 먼저 실행해 주세요.',INVALID:'입력값을 확인해 주세요.',FAILED:'설정과 권한을 확인해 주세요.',OTP:'새 인증 코드를 입력하세요. 5회 실패 시 5분 후 다시 시도하세요.',LOGIN:'등록된 Google 계정으로 로그인하세요.'}
 function Config({s,run}){
  const [v,set]=useState(s)
  const field=(k,title,options,type='checkbox',max)=> <label>{title}
@@ -40,7 +38,8 @@ function Inbox({box,run}){
  {(item.kind==='removal'?[[item.approved?'revoke':'approve',item.approved?'승인 취소':'삭제 승인']]:item.kind==='report'?[['hide','숨김'],['dismiss','숨김 해제']]:[]).map(([decision,title])=><button type="button" key={decision} onClick={()=>run('review',{id:item.id,decision})}>{title}</button>)}</div></form></article>)}</section>
 }
 function App(){
- const [data,set]=useState(demo?sample:null),[tab,tabTo]=useState(location.pathname.endsWith('backups')?1:0),[box,show]=useState(null),[error,msg]=useState(''),[busy,wait]=useState(false)
+ const version=useRef(0)
+ const [data,set]=useState(null),[tab,tabTo]=useState(0),[box,show]=useState(null),[error,msg]=useState(''),[busy,wait]=useState(false)
  async function api(body){
   const r=await fetch(body?'/api/admin':'/api/admin?action=status',{cache:'no-store',redirect:'error',mode:'same-origin',signal:AbortSignal.timeout(30000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Admin':'1'},body:JSON.stringify(body)}:{})})
   const result=await r.json()
@@ -48,82 +47,93 @@ function App(){
   return result
  }
  function fail(e){
-  if(['LOGIN','OTP','SETUP'].includes(e.message)){set(null);show(null)}
+  if(['LOGIN','OTP','SETUP','DENIED'].includes(e.message)){version.current++;set(null);show(null);tabTo(0)}
   msg(e.message)
  }
- async function refresh(){try{set(await api());msg('')}catch(e){fail(e)}}
+ async function refresh(){
+  const request=++version.current
+  try{
+   const result=await api()
+   if(request!==version.current)return false
+   if(!result.expires||result.expires<=Date.now())throw Error('LOGIN')
+   set(result);msg('');return true
+  }catch(e){if(request===version.current)fail(e);return false}
+ }
  useEffect(()=>{
-  if(demo)return
   refresh()
   const resume=e=>{if(e.persisted)location.reload()}
   window.addEventListener('pageshow',resume)
   return ()=>window.removeEventListener('pageshow',resume)
  },[])
  useEffect(()=>{
-  if(!data?.expires||demo)return
+  if(!data?.expires)return
   const timer=setTimeout(()=>fail(Error('LOGIN')),Math.max(0,data.expires-Date.now()))
   return ()=>clearTimeout(timer)
  },[data?.expires])
  useEffect(()=>{
-  if(!data||demo||busy)return
-  const timer=setInterval(refresh,data.job?5000:60000)
-  return ()=>clearInterval(timer)
+  if(!data||busy)return
+  const resume=()=>{
+   if(document.hidden)return
+   if(data.expires<=Date.now())fail(Error('LOGIN'))
+   else refresh()
+  }
+  const timer=setInterval(()=>{if(!document.hidden)refresh()},data.job?5000:60000)
+  document.addEventListener('visibilitychange',resume)
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume)}
  },[data,busy])
  async function run(action,body={}){
   if(busy)return
   const info=descriptions[body.decision||action]
   if(info&&!confirm(info+'\n'+(body.id?body.id.slice(0,8)+' · ':'')+'계속할까요?'))return
-  msg('');wait(true)
+  const request=++version.current
+  wait(true)
   try{
-   if(demo){
-    if(action==='inbox')show({count:1,total:128,items:[{id:'demo',kind:'report',message:'예시 신고입니다.',time:now}]})
-    else if(action==='settings')set({...data,settings:body.value})
-    else if(action==='protect')set({...data,archives:data.archives.map(a=>a.id===body.id?{...a,protected:!a.protected}:a)})
-    else if(action==='snapshot'){
-     set({...data,job:{type:action,time:now,progress:55}})
-     setTimeout(()=>set({...data,lastSuccess:Date.now(),archives:[{...sample.archives[0],time:Date.now(),id:String(Date.now()),parent:''},...data.archives]}),1300)
-    }else msg('가상 화면이에요. 실제 데이터는 변경되지 않았어요.')
-    return
-   }
    const result=await api({action,...body})
-   if(action==='logout'){location.replace('/admin');return}
-   if(action==='inbox')show(result)
-   if(action==='review')show(await api({action:'inbox'}))
-   await refresh()
-   if(['settings','review','protect'].includes(action))msg('변경 사항을 저장했어요.')
-  }catch(e){fail(e)}finally{wait(false)}
+   if(request!==version.current)return
+   if(action==='logout'){set(null);show(null);location.replace('/admin');return}
+   if(action==='inbox'){show(result);return}
+   if(action==='review'){
+    const inbox=await api({action:'inbox'})
+    if(request!==version.current)return
+    show(inbox)
+   }
+   if(await refresh()&&['settings','review','protect'].includes(action))msg('변경 사항을 저장했어요.')
+  }catch(e){if(request===version.current)fail(e)}finally{wait(false)}
  }
  const {settings:s,job,last,archives,audit,capacity}=data||{}
  const button=(action,id,title)=><button key={action} className={action==='trash'?'warn':''} disabled={busy||!!job} onClick={()=>run(action,{id})}>{title||labels[action]}</button>
- return <><header><strong>Xletter</strong><b>관리실</b>{data&&!demo&&<button onClick={()=>run('logout')}>로그아웃</button>}</header>
- {demo&&<aside>미리보기 · 예시 데이터만 사용해요.</aside>}
- {busy&&<aside role="status">처리 중…</aside>}
- {error&&<aside role="status">{errors[error]||error}</aside>}
- {!data?<section><h1>관리자 인증</h1>
- {error==='OTP'?<form onSubmit={e=>{e.preventDefault();run('otp',{code:e.target.elements.code.value});e.target.reset()}}><input aria-label="인증 코드" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" placeholder="인증 앱 6자리" required/> <button className="on">확인</button></form>:error==='LOGIN'?<a className="login" href="/api/admin?action=login">Google 로그인</a>:null}
- {error==='SETUP'&&<p><a href="https://github.com/nkxwert/Xletter/blob/main/docs/ADMIN.md" rel="noreferrer">관리실 연결 안내</a></p>}
- <p><a href="/admin/backups?demo=1">가상 데이터로 둘러보기</a></p></section>:<>
- <nav>{['현황','백업','접수함','기록'].map((t,i)=><button key={i} className={i===tab?'on':''} onClick={()=>{tabTo(i);history.replaceState(null,'',(i===1?'/admin/backups':'/admin')+location.search)}}>{t}</button>)}</nav>
- {tab<2?<><section className="hero"><small>마지막 백업 성공 {data.lastDrive&&'· Drive '+data.lastDrive}</small><h1>{date(data.lastSuccess)}</h1><p>다음 실행　{s.automatic?date(data.next):'자동 백업 꺼짐'}</p>
+ if(!data)return <main className="auth">
+  <strong>Xletter</strong>
+  <h1>{error==='OTP'?'2단계 인증':'관리자 로그인'}</h1>
+  <p role="status">{busy||!error?'확인 중…':errors[error]||'접속할 수 없어요. 다시 시도해 주세요.'}</p>
+  {error==='OTP'?<form onSubmit={e=>{e.preventDefault();run('otp',{code:e.target.elements.code.value});e.target.reset()}}>
+   <input aria-label="인증 코드" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="인증 앱 6자리" required/>
+   <button className="on" disabled={busy}>확인</button></form>:error==='LOGIN'?<a className="login" href="/api/admin?action=login">Google 로그인</a>:error?<button onClick={refresh}>다시 시도</button>:null}
+ </main>
+ return <><header><strong>Xletter</strong><button disabled={busy} onClick={()=>run('logout')}>로그아웃</button></header>
+ <nav>{['백업','접수함','기록'].map((t,i)=><button key={i} aria-current={i===tab?'page':undefined} disabled={busy} onClick={()=>{tabTo(i);show(null);msg('');history.replaceState(null,'',i===0?'/admin/backups':'/admin')}}>{t}</button>)}</nav>
+ {(busy||error)&&<aside role="status">{busy?'처리 중…':errors[error]||error}</aside>}
+ {tab===0?<><section className="hero"><small>최근 백업 {data.lastDrive&&'· Drive '+data.lastDrive}</small><h1>{date(data.lastSuccess)}</h1><p>{s.automatic?'다음 백업　'+date(data.next):'자동 백업 꺼짐'}</p>
  {job&&<><b>{labels[job.type]} · {job.progress?job.progress+'%':'실행기 대기 중'}</b><progress value={job.progress} max="100"/></>}
  <div className="actions">{button('snapshot')}{button('check')}{job?.attempt===0&&<button disabled={busy} onClick={()=>run('cancelJob',{time:job.time})}>대기 취소</button>}</div></section>
- {!demo&&<section><h2>운영 연결 상태</h2>
+ <Config key={JSON.stringify(s)} s={s} run={run}/>
+ {last?.ok===false&&<aside className="warn">{labels[last.action]} 실패 · {last.error}</aside>}
+ <details><summary>저장소 및 연결 상태</summary>
  <div className="row"><b>백업 실행기</b><small>{data.heartbeat?date(data.heartbeat)+' 확인':'연결 전'}</small></div>
  {(!data.heartbeat||Date.now()-data.heartbeat>3600000)&&<p className="warn">최근 1시간 내 실행 신호가 없어요. 요청은 실행기를 시작할 때 처리돼요.</p>}
  <div className="row"><b>신고·답변</b><small>{data.scriptConfigured?'설정 등록됨':'Apps Script 설정 필요'}</small></div>
  <div className="row"><b>Discord 알림</b><small>{data.notifications?'설정 등록됨':'미확인'}</small></div>
- </section>}
- {last&&<aside>{date(last.time)} · {labels[last.action]} {last.ok?'완료':'실패 · '+last.error} {last.count!=null&&last.count+'건'}</aside>}
+ {last?.ok&&<aside>{date(last.time)} · {labels[last.action]} {last.ok?'완료':'실패 · '+last.error} {last.count!=null&&last.count+'건'}</aside>}
  <div className="grid">{['A','B'].map(n=>{const q=capacity?.[n];return <section key={n}><div className="row"><b>Drive {n}</b><small>{n===s.primary?'기본 저장소':s.mirror?'이중 백업':'보조 저장소'}</small></div>
  {q?<><progress value={q.used} max={q.limit}/><small>{Math.round(q.used/q.limit*100)}% 사용 · {mb(q.limit-q.used)} 남음</small></>:<p>연결 확인 전</p>}</section>})}</div>
- <Config key={JSON.stringify(s)} s={s} run={run}/>
+ </details>
  <section><div className="row"><h2>백업 이력</h2>{button('copyAll')}</div>
  <small>최근 100건 · 모든 시각은 한국 기준</small>
  {!archives.length&&<p>아직 백업이 없어요.</p>}
- {archives.slice(0,tab?100:3).map(a=><article key={a.id}><div className="row"><b>{date(a.time)} · {a.parent?'증분':'전체'}</b><small>{a.trashed?'휴지통':a.protected?'보호 중':a.locations.join(' + ')}</small></div>
+ {archives.map(a=><details className="entry" key={a.id}><summary><b>{date(a.time)} · {a.parent?'증분':'전체'}</b><small>{a.trashed?'휴지통':a.protected?'보호 중':a.locations.join(' + ')}</small></summary>
  <small>{a.id} · 편지 {a.counts.Xletter}건 · {mb(a.size)}</small>
- {!a.trashed&&<div className="actions">{button('protect',a.id,a.protected?'보호 해제':'보호')}{['verify','copy','drill'].map(k=>button(k,a.id))}{!a.protected&&button('trash',a.id)}</div>}</article>)}
- {!tab&&<button onClick={()=>tabTo(1)}>백업 더 보기</button>}</section></>:tab===2?<Inbox box={box} run={run}/>:<section><h2>최근 관리 기록</h2>{audit.map((a,i)=><article key={i}>{labels[a.action]||a.action} {a.ok===true?'완료':a.error} {a.count!=null&&a.count+'건'}<small>{date(a.time)} {a.target?.slice(0,8)} {a.decision}</small></article>)}</section>}
- </>}</>
+ {!a.trashed&&<div className="actions">{button('protect',a.id,a.protected?'보호 해제':'보호')}{['verify','copy','drill'].map(k=>button(k,a.id))}{!a.protected&&button('trash',a.id)}</div>}</details>)}
+ </section></>:tab===1?<Inbox box={box} run={run}/>:<section><h2>최근 관리 기록</h2>{audit.map((a,i)=><article key={i}>{labels[a.action]||a.action} {a.ok===true?'완료':a.error} {a.count!=null&&a.count+'건'}<small>{date(a.time)} {a.target?.slice(0,8)} {a.decision}</small></article>)}</section>}
+ </>
 }
 createRoot(document.querySelector('#admin')).render(<App/>)

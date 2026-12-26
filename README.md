@@ -1,6 +1,6 @@
 # Xletter
 
-[개발 로드맵](ROADMAP.md) · [관리실과 백업 설정](docs/ADMIN.md) · [모바일 관리실 예시](https://xletter.kro.kr/admin/backups?demo=1)
+[개발 로드맵](ROADMAP.md) · [관리실과 백업 설정](docs/ADMIN.md)
 
 크리스마스에 소중한 사람에게 전할 편지를 직접 꾸미는 웹 앱입니다. 줄 없는 편지지 한 장에 손으로 쓰거나 글꼴을 골라 입력하고, 봉투가 열리는 모습까지 미리 볼 수 있습니다.
 

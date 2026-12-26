@@ -33,7 +33,8 @@ test('admin sign-in, second factor, session rotation, replay block and queue con
    query:{action,...query},cookies,body:body?{...body,action}:null}
   const res={status(n){this.code=n;return this},json(v){this.value=v},redirect(n,v){this.code=n;this.value=v},
    setHeader(k,v){if(k==='Set-Cookie')for(const c of [v].flat()){
-    assert.match(c,/Secure; HttpOnly; SameSite=Lax/)
+    assert.match(c,/Secure; HttpOnly; SameSite=(Lax|Strict)/)
+    if(c.includes('Max-Age=1800'))assert.match(c,/SameSite=Strict/)
     const [name,val]=c.split(';')[0].split('=')
     jar[name]=val
    }}}
@@ -55,6 +56,8 @@ test('admin sign-in, second factor, session rotation, replay block and queue con
  assert.equal((await call('status',null,{},old)).code,401)
  assert.equal((await call('otp',{code})).code,403)
  assert.equal((await call('settings',{value:{...defaults,mirror:true}})).value.error,'VERIFY')
+ root.values.set('root',{internalOnly:'hidden'})
+ assert.equal((await call('status')).value.internalOnly,undefined)
  assert.equal((await call('snapshot',{})).code,200)
  assert.equal((await call('snapshot',{})).value.error,'BUSY')
  const {job}= (await call('status')).value

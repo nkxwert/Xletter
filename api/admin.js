@@ -4,7 +4,7 @@ const {store}=require('../server/storage')
 const origin='https://xletter.kro.kr',callback=origin+'/api/admin?action=callback'
 const nonce=()=>randomBytes(32).toString('base64url')
 const hash=v=>createHash('sha256').update(v).digest('hex')
-const cookie=(v,age,name='xadmin')=>'__Host-'+name+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age
+const cookie=(v,age,name='xadmin',sameSite='Lax')=>'__Host-'+name+'='+v+'; Path=/; Secure; HttpOnly; SameSite='+sameSite+'; Max-Age='+age
 function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2Client){
  return async function(req,res){
  res.setHeader('Cache-Control','private,no-store')
@@ -16,6 +16,7 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
  env.ADMIN_TOTP.length<32)return send(503,{error:'SETUP'})
  if(req.headers.host!=='xletter.kro.kr')return deny()
  const post=req.method==='POST',b=req.body||{},action=post?b.action:(req.query.action??'status')
+ if(action!=='callback'&&['cross-site','same-site'].includes(req.headers['sec-fetch-site']))return deny()
  if(post?(req.headers.origin!==origin||req.headers['x-admin']!=='1'||req.headers['content-type']!=='application/json'||JSON.stringify(b).length>10000):
  (req.method!=='GET'||!['login','callback','status'].includes(action)))return deny()
  try{
@@ -67,16 +68,18 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
     return pass
    })
    if(!ok)return deny('OTP')
-   res.setHeader('Set-Cookie',cookie(newId,1800))
+   res.setHeader('Set-Cookie',cookie(newId,1800,'xadmin','Strict'))
    return send(200,{ok:true})
   }
   if(!session.verified||post&&now-session.verified>300000)return deny('OTP')
   if(!post){
    const [state,archives,audit]=await Promise.all([root.get(),rows(root,'archives'),rows(root,'audit')])
    const data=state.data()||{}
-   const {job,...safe}=data
+   const {job,settings=defaults,lastSuccess,lastDrive,next,heartbeat,notifications,last,capacity}=data
    const pending=job?{type:job.type,time:job.time,progress:job.progress,attempt:job.attempt}:null
-   return send(200,{settings:defaults,...safe,job:pending,archives,audit,scriptConfigured:!!(env.ADMIN_SCRIPT_SECRET&&env.APPS_SCRIPT_SECRET&&env.APPS_SCRIPT_URL),expires:session.expires.toMillis()})
+   return send(200,{settings,lastSuccess,lastDrive,next,heartbeat,notifications,last,capacity,job:pending,
+    archives:archives.map(({id,time,locations,protected:locked,parent,counts,size,trashed})=>({id,time,locations,protected:locked,parent:!!parent,counts:{Xletter:counts?.Xletter},size,trashed})),
+    audit:audit.map(({action,time,ok,error,target,count,decision})=>({action,time,ok,error,target:target?.slice(0,8),count,decision})),scriptConfigured:!!(env.ADMIN_SCRIPT_SECRET&&env.APPS_SCRIPT_SECRET&&env.APPS_SCRIPT_URL),expires:session.expires.toMillis()})
   }
   if(['inbox','review'].includes(action)){
    if(!env.ADMIN_SCRIPT_SECRET)return send(503,{error:'SCRIPT'})
