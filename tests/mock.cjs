@@ -34,4 +34,4 @@ const db=store(async(action,id,record,timeout,projection)=>{
  return result.record
 },()=>({doc:id=>({delete:async()=>assets.delete(id),create:async v=>assets.set(id,v),get:async()=>({data:()=>assets.get(id)})})}))
 for(const name of ['APPS_SCRIPT_URL','APPS_SCRIPT_SECRET','FIREBASE_PROJECT_ID','FIREBASE_CLIENT_EMAIL','FIREBASE_PRIVATE_KEY'])process.env[name]='test'
-module.exports={db,random,reports,ctx,sheet,api:handler(db),rows,assets}
+module.exports={db,random,reports,ctx,sheet,api:handler(db,{randomMailbox:process.env.TEST_MAILBOX==="1"}),rows,assets}

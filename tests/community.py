@@ -1,4 +1,4 @@
-import json
+import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -12,7 +12,7 @@ with sync_playwright() as p:
     assert t.evaluate('document.fonts.check("42px holidayTitle")')
     assert not t.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(g|p)\\.(ttf|woff2)$/.test(r.name))")
     t.screenshot(path='/workspace/scratch/newhome.jpg')
-    if json.load(open('features.json'))['randomMailbox']:
+    if os.getenv('TEST_MAILBOX')=='1':
         t.tap('#mailbox')
         t.get_by_text('익명 편지 쓰기',exact=True).tap()
         t.fill('textarea[aria-label="랜덤 편지 내용"]','오늘도 정말 수고 많았어. 올해의 마지막 날까지 좋은 일만 가득하고 늘 건강하길 바라!')

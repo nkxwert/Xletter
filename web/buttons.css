@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion:no-preference){
+ button:enabled:active{scale:.95;transition-duration:65ms}
+ button.red:enabled:active{box-shadow:0 1px 0 #791d26,0 3px 9px #0003}
+ #modes button.chosen,.eraseModes button[aria-pressed=true]{translate:0 -2px}
+ .ln-color.active,#choices button.chosen{scale:1.07}
+ :is(.red,#share,#modes button).lit{position:relative}
+ button.lit::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(circle at var(--tap-x) var(--tap-y),#ffe3a880,transparent 74%);
+ animation:tapLight .32s ease-out forwards}
+ @keyframes tapLight{
+  from{clip-path:circle(0 at var(--tap-x) var(--tap-y));opacity:1}
+  to{clip-path:circle(140% at var(--tap-x) var(--tap-y));opacity:0}
+ }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ button:enabled:hover:not(.ln-tool){filter:brightness(1.09);translate:0 -2px}
+}
+@media (prefers-reduced-motion:reduce){
+ button{transition:none!important}
+ button:enabled:active{filter:brightness(.88)}
+}

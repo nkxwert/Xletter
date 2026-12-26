@@ -9,8 +9,7 @@ function encrypted(v){
  return !!v&&Object.keys(v).length===3&&box(v.sealed,44000)&&Array.isArray(v.strokes)&&!v.strokes.length&&
   (v.image===''||box(v.image,1266667))
 }
-const buckets=new Map()
-function limited(req,expiry){
+function limited(req,scope,buckets){
  const addr=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress
  const now=Date.now()
  // Fixed windows are inserted in expiry order.
@@ -18,12 +17,15 @@ function limited(req,expiry){
   if(b.until>now)break
   buckets.delete(key)
  }
- const key=(expiry?'expiry':req.method)+addr
+ const key=scope+':'+addr
  if(!buckets.has(key)&&buckets.size>=10000)return true
  if(!buckets.has(key))buckets.set(key,{count:0,until:now+60000})
- return ++buckets.get(key).count>(expiry?15:req.method==='POST'?10:90)
+ return ++buckets.get(key).count>(scope==='expiry'?15:req.method==='POST'?10:90)
 }
-function handler(db=store(),{randomMailbox}=require('../features.json')){
+function handler(db=store(),{randomMailbox=require('../server/mailbox').enabled}={}){
+ const isOpen=async()=>typeof randomMailbox==='function'?await randomMailbox()===true:randomMailbox===true
+ const buckets=new Map()
+ let pending
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store')
   const fail=(status,error)=>res.status(status).json({error})
@@ -37,8 +39,14 @@ function handler(db=store(),{randomMailbox}=require('../features.json')){
   const expiry=action==='expiry'&&req.method==='GET'
   if(expiry&&Object.keys(req.query).length!==1)return fail(400,'INVALID')
   if(!expiry&&action!==undefined&&(!actions.includes(action)||req.method!=='POST'))return fail(400,'INVALID')
-  if(!expiry&&action&&!randomMailbox&&!['contact','ticket','delete','manage','cancelDelete'].includes(action))return fail(404,'DISABLED')
-  if(limited(req,expiry))return fail(429,'RATE')
+  const menu=req.method==='GET'&&req.query.config==='mailbox'&&action===undefined
+  const exchange=!expiry&&action&&!['contact','ticket','delete','manage','cancelDelete'].includes(action)
+  if(limited(req,expiry?'expiry':menu?'menu':exchange?'exchange':req.method,buckets))return fail(429,'RATE')
+  if(menu){
+   pending??=isOpen().finally(()=>{pending=null})
+   return res.status(200).json({randomMailbox:await pending})
+  }
+  if(exchange&&!await isOpen())return fail(404,'DISABLED')
   const write=req.method==='POST'
   const minutes=req.headers['x-letter-minutes']??'129600'
   if(write&&!action&&minutes!=='never'&&

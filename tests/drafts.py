@@ -5,7 +5,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  ctx=b.new_context(viewport={'width':360,'height':740},is_mobile=True,has_touch=True,reduced_motion='reduce')
  requests=[]
- ctx.on('request',lambda r:requests.append(r.url) if '/api/' in r.url else None)
+ ctx.on('request',lambda r:requests.append((r.method,r.url,r.post_data)) if '/api/' in r.url else None)
  ctx.set_default_timeout(6000)
  t=ctx.new_page()
  t.on('pageerror',lambda e:print('Page error',e))
@@ -38,5 +38,5 @@ with sync_playwright() as p:
  t.add_init_script('Date.now = () => new Date().getTime()+8*86400000')
  t.reload();t.wait_for_selector('.ln-bar')
  assert t.is_hidden('#draftDialog') and not t.input_value('textarea')
- assert not requests,requests
+ assert requests==[('GET',url+'api/letters?config=mailbox',None)],requests
  print('Local-only draft, restore, conflict and deletion OK')

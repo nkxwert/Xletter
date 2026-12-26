@@ -1,10 +1,11 @@
+import {copied} from './lib/buttons'
 import letterDay from './lib/letterDay.cjs'
 import {derive,sealLetter,unsealLetter} from './lib/privateLetter'
 import validLetter from './lib/validate.cjs'
 import {letterRequest} from './lib/letterRequest'
 import {savePng} from './lib/savePng'
 import {linkOrigin} from './lib/domains'
-import {policy,initCommunity,saveControl,retentionNotice} from './lib/community'
+import {policy,initCommunity,refreshMailbox,saveControl,retentionNotice} from './lib/community'
 import {draft,checkpointDraft} from './lib/drafts'
 import {challenge} from './lib/turnstile'
 import {createRoot} from 'react-dom/client'
@@ -210,7 +211,7 @@ window.addEventListener('hashchange',()=>{
  studio.hidden=true
  location.reload()
 })
-function home(){flushDraft();route('');studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false}
+function home(){flushDraft();route('');studio.hidden=true;setMode('move');document.querySelector('#scene').hidden=false;refreshMailbox()}
 window.start=()=>openEditor()
 let requestId=0
 async function fetchSample(){
@@ -523,7 +524,7 @@ const owner=$('#owner')
 $('#copyOwner').onclick=async e=>{
  const field=owner.querySelector('input')
  field.select()
- try{await navigator.clipboard.writeText(field.value);e.target.textContent='복사 완료'}catch{field.focus()}
+ try{await navigator.clipboard.writeText(field.value);copied(e.target)}catch{field.focus()}
 }
 const packing=$('#packing'),sendNotice=$('#sendNotice')
 let lastSaved,pending=false
@@ -606,7 +607,7 @@ $('#nativeShare').onclick=async()=>{
 }
 copy.onclick=async()=>{
  link.select()
- try{await navigator.clipboard.writeText(link.value);status.textContent='링크를 복사했어요.'}
+ try{await navigator.clipboard.writeText(link.value);copied(copy);status.textContent='링크를 복사했어요.'}
  catch{status.textContent='선택한 링크를 복사해 주세요.'}
 }
 const draftButton=$('#draft'),draftDialog=$('#draftDialog')

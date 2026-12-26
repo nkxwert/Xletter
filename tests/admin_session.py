@@ -21,6 +21,7 @@ with sync_playwright() as p:
   if action=='cancelJob':
    assert body['time']==12345
    state['job']=None
+  if action=='mailbox':state['randomMailbox']=body['enabled']
   if action=='snapshot':
    return route.fulfill(json={'ok':True,'result':{'ok':True,'count':3}})
   if action=='inbox':
@@ -37,11 +38,16 @@ with sync_playwright() as p:
  page.get_by_text('지금 백업하기 완료 · 3건').wait_for()
  assert not page.get_by_text('자동 백업',exact=True).count()
  page.get_by_text('접수함',exact=True).click()
+ switch=page.get_by_role('switch',name='랜덤 우체통')
+ expect(switch).to_have_attribute('aria-checked','false')
+ for value in ['true','false']:
+  switch.click()
+  expect(switch).to_have_attribute('aria-checked',value)
  page.get_by_text('접수함 열기').click()
  page.get_by_text('QA REPORT').wait_for()
  page.fill('textarea','test')
  page.get_by_text('답변 저장').click()
  page.get_by_text('Google 로그인').wait_for()
  expect(page.get_by_text('QA REPORT')).to_have_count(0)
- assert actions==['otp','cancelJob','snapshot','inbox','review']
+ assert actions==['otp','cancelJob','snapshot','mailbox','mailbox','inbox','review']
  print('Session expiry clears private data and pending cancellation is bound to its job')

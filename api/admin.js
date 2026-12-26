@@ -77,10 +77,14 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
    const data=state.data()||{}
    const {job,settings=defaults,lastSuccess,lastDrive,next,heartbeat,notifications,last,capacity}=data
    const pending=job?{cancelable:job.attempt===0||job.lease<=now,type:job.type,time:job.time,progress:job.progress,attempt:job.attempt}:null
-   return send(200,{settings:{...settings,automatic:false,autoTrash:false},lastSuccess,lastDrive,notifications:!!env.BACKUP_DISCORD,last,capacity,job:pending,
+   return send(200,{randomMailbox:data.randomMailbox===true,settings:{...settings,automatic:false,autoTrash:false},lastSuccess,lastDrive,notifications:!!env.BACKUP_DISCORD,last,capacity,job:pending,
     missing:require('../backup/manual.cjs').missing(settings),
     archives:archives.map(({id,time,locations,protected:locked,parent,counts,size,trashed})=>({id,time,locations,protected:locked,parent:!!parent,counts:{Xletter:counts?.Xletter},size,trashed})),
     audit:audit.map(({action,time,ok,error,target,count,decision})=>({action,time,ok,error,target:target?.slice(0,8),count,decision})),scriptConfigured:!!(env.ADMIN_SCRIPT_SECRET&&env.APPS_SCRIPT_SECRET&&env.APPS_SCRIPT_URL),expires:session.expires.toMillis()})
+  }
+  if(action==='mailbox'){
+   await require('../server/mailbox').changeMailbox(root,b.enabled)
+   return send(200,{ok:true})
   }
   if(['inbox','review'].includes(action)){
    if(!env.ADMIN_SCRIPT_SECRET)return send(503,{error:'SCRIPT'})
