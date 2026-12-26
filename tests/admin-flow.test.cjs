@@ -58,7 +58,10 @@ test('admin sign-in, second factor, session rotation, replay block and queue con
  assert.equal((await call('settings',{value:{...defaults,mirror:true}})).value.error,'VERIFY')
  root.values.set('root',{internalOnly:'hidden'})
  assert.equal((await call('status')).value.internalOnly,undefined)
- assert.equal((await call('snapshot',{})).code,200)
+ delete process.env.BACKUP_KEY
+ assert.equal((await call('snapshot',{})).value.error,'BACKUP_SETUP')
+ assert.equal((await call('status')).value.job,null)
+ root.values.set('root',{job:{type:'check',attempt:0,time:123,owner:'private'}})
  assert.equal((await call('snapshot',{})).value.error,'BUSY')
  const {job}= (await call('status')).value
  assert.equal(job.owner,undefined)

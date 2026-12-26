@@ -27,17 +27,18 @@ function control(){
  return getFirestore(app).doc('xletterAdmin/state')
 }
 const rows=async(root,name)=> (await root.collection(name).orderBy('time','desc').limit(100).get()).docs.map(d=>({id:d.id,...d.data()}))
-async function update(root,b){
+async function update(root,b,manual=false){
  const now=Date.now(),id=randomUUID()
  return root.firestore.runTransaction(async tx=>{
   const state=(await tx.get(root)).data()||{},s=state.settings||defaults
   const audit={time:now,action:b.action}
   if(b.action==='cancelJob'){
-   if(!state.job||state.job.attempt!==0||state.job.time!==b.time)throw Error('BUSY')
+   if(!state.job||state.job.attempt!==0&&state.job.lease>now||state.job.time!==b.time)throw Error('BUSY')
    audit.target=state.job.id
    tx.update(root,{job:null})
   }else if(b.action==='settings'){
    const value=settings(b.value)
+   if(manual&&(value.automatic||value.autoTrash))throw Error('INVALID')
    if(state.job)throw Error('BUSY')
    const ready=n=>{
     const q=state.capacity?.[n]
@@ -62,7 +63,19 @@ async function update(root,b){
      return
     }
    }
-   tx.set(root,{job:{id,type:b.action,target:single?b.id:'',time:now,progress:0,attempt:0,lease:0}},{merge:true})
+   if(manual&&require('../backup/manual.cjs').missing(s,process.env,b.action).length)throw Error('BACKUP_SETUP')
+   const job={id,type:b.action,target:single?b.id:'',time:now,progress:0,attempt:0,lease:0}
+   if(manual){
+    job.manual=true
+    job.lease=now+310000
+    job.attempt=1
+    job.progress=1
+    job.owner=id
+    tx.set(root,{job,next:0,settings:{...s,automatic:false,autoTrash:false}},{merge:true})
+    tx.create(root.collection('audit').doc(id),audit)
+    return job
+   }
+   tx.set(root,{job},{merge:true})
   }
   tx.create(root.collection('audit').doc(id),audit)
  })

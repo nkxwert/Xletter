@@ -21,6 +21,7 @@ function init(folder){
  write('worker.credentials','BACKUP_KEY='+randomBytes(32).toString('base64')+'\n')
 }
 function validate(scope,e){
+ e={...e,Reports_ID:e.REPORTS_ID||e.Reports_ID,RandomLetters_ID:e.RANDOMLETTERS_ID||e.RandomLetters_ID}
  const common=['CONTROL_SERVICE_ACCOUNT_JSON']
  const fields=scope==='admin'?['ADMIN_GOOGLE_ID','ADMIN_GOOGLE_SECRET','ADMIN_EMAIL','ADMIN_SUB','ADMIN_TOTP','ADMIN_SCRIPT_SECRET','APPS_SCRIPT_URL','APPS_SCRIPT_SECRET']:
  ['SOURCE_ACCOUNT_JSON','ASSET_PROJECT','BOOK_ID','XLETTER_SHEET_ID','Reports_ID','RandomLetters_ID','DRIVE_CLIENT_ID','DRIVE_CLIENT_SECRET','DRIVE_A_FOLDER','DRIVE_A_TOKEN','BACKUP_KEY']

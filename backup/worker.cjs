@@ -11,11 +11,11 @@ async function notify(message){
  const response=await fetch(env.BACKUP_DISCORD,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'Xletter · '+message,allowed_mentions:{parse:[]}}),redirect:'error',signal:AbortSignal.timeout(8000)})
  if(!response.ok)throw Error('ALERT')
 }
-async function main({control:connect=control,source:readSource=source,drive:openDrive=drive,env:config=env,send=notify,args=process.argv.slice(2)}={}){
+async function main({manual,control:connect=control,source:readSource=source,drive:openDrive=drive,env:config=env,send=notify,args=process.argv.slice(2)}={}){
  const root=connect(),archives=root.collection('archives')
  const env=config,source=readSource,drive=openDrive
  const key=Buffer.from(env.BACKUP_KEY||'','base64')
- if(key.length!==32||env.BACKUP_POLICY_APPROVED!=='yes')throw Error('CONFIG')
+ if(manual?.type!=='check'&&(key.length!==32||env.BACKUP_POLICY_APPROVED!=='yes'))throw Error('CONFIG')
  const drives={},getDrive=async n=>drives[n]??=await drive(n)
  const list=async()=> (await archives.get()).docs.map(d=>({id:d.id,...d.data()}))
  const [cmd,id,path,selected]=args
@@ -36,9 +36,15 @@ async function main({control:connect=control,source:readSource=source,drive:open
   if(cmd==='restore')write('quarantine.json',JSON.stringify(recover(data,await source().rows(),selected)))
   return
  }
- const now=Date.now(),owner=randomUUID()
+ const now=Date.now(),owner=manual?.owner||randomUUID(),leaseMs=manual?310000:1800000
  const claimed=await root.firestore.runTransaction(async tx=>{
   const state=(await tx.get(root)).data()||{},s=state.settings||defaults
+  if(manual){
+   const current=state.job
+   if(!current?.manual||current.id!==manual.id||current.owner!==owner||current.type!==manual.type||current.lease<=now)throw Error('LEASE')
+   return {job:current,s:{...s,automatic:false,autoTrash:false},state,today:Math.floor((now+32400000)/day)}
+  }
+  if(state.job?.manual)return
   if(!state.heartbeat||now-state.heartbeat>=300000)tx.set(root,{heartbeat:now,notifications:!!env.BACKUP_DISCORD},{merge:true})
   let job=state.job
   if(job?.lease>now)return
@@ -60,7 +66,7 @@ async function main({control:connect=control,source:readSource=source,drive:open
   if(current?.owner!==owner||current.lease<=Date.now())throw Error('LEASE')
   fn(tx)
  })
- const progress=n=>locked(tx=>tx.update(root,{'job.progress':n,'job.lease':Date.now()+1800000}))
+ const progress=n=>locked(tx=>tx.update(root,{'job.progress':n,'job.lease':Date.now()+leaseMs}))
  const save=a=>locked(tx=>tx.set(archives.doc(a.id),a))
  const result={time:Date.now(),action:job.type,scheduled:!!job.scheduled}
  const alerts=[]
@@ -68,7 +74,7 @@ async function main({control:connect=control,source:readSource=source,drive:open
  let capacity={}
  try{
   if(job.attempt>3)throw Error('TIMEOUT')
-  const count=await execute({job,s,list:await list(),getDrive,source,key,progress,save,guard:()=>locked(tx=>tx.update(root,{'job.lease':Date.now()+1800000}))})
+  const count=await execute({job,s,list:job.type==='check'?[]:await list(),getDrive,source,key,progress,save,guard:()=>locked(tx=>tx.update(root,{'job.lease':Date.now()+leaseMs}))})
   if(Number.isInteger(count))result.count=count
   for(const n of ['A','B']){
    if(!env['DRIVE_'+n+'_TOKEN']&&n!==s.primary)continue
@@ -90,7 +96,7 @@ async function main({control:connect=control,source:readSource=source,drive:open
   result.ok=false
   result.error=['LEASE','FULL','HASH','ASSET','CHAIN','SHEET','PRIVATE','ROWS','MISSING','CHANGED','PROTECTED','QUOTA','FORMULA','ALERT','TIMEOUT'].includes(e.message)?e.message:'CONNECTION'
  }
- const retry=!result.ok&&job.type!=='trash'&&job.attempt<3&&!['FULL','PROTECTED','PRIVATE'].includes(result.error)
+ const retry=!manual&&!result.ok&&job.type!=='trash'&&job.attempt<3&&!['FULL','PROTECTED','PRIVATE'].includes(result.error)
  await locked(tx=>{
   const changes={job:retry?{...job,lease:Date.now()+60000,owner:''}:null,last:result}
   if(result.ok){
@@ -110,10 +116,11 @@ async function main({control:connect=control,source:readSource=source,drive:open
   try{await send(message)}
   catch{
    await root.collection('audit').add({time:Date.now(),action:'notify',ok:false,error:'ALERT'})
-   return false
+   return manual?result:false
   }
  }
- return result.ok
+ return manual?result:result.ok
 }
 module.exports={main}
-if(require.main===module)main().then(ok=>{if(ok===false)process.exitCode=1}).catch(()=>{console.error('백업 실행 환경, 인증 및 작업 이력을 확인해 주세요.');process.exitCode=1})
+if(require.main===module&&!['export','restore'].includes(process.argv[2])){console.error('관리실에서 수동으로 실행하세요.');process.exitCode=1}
+else if(require.main===module)main().then(ok=>{if(ok===false)process.exitCode=1}).catch(()=>{console.error('백업 실행 환경, 인증 및 작업 이력을 확인해 주세요.');process.exitCode=1})

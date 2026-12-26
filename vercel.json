@@ -83,5 +83,10 @@
       "source": "/admin/backups",
       "destination": "/admin.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/admin.js": {
+      "maxDuration": 300
+    }
+  }
 }

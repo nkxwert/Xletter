@@ -21,6 +21,8 @@ with sync_playwright() as p:
   if action=='cancelJob':
    assert body['time']==12345
    state['job']=None
+  if action=='snapshot':
+   return route.fulfill(json={'ok':True,'result':{'count':3}})
   if action=='inbox':
    return route.fulfill(json={'items':[{'id':'a'*64,'kind':'report','message':'QA REPORT','reply':'','time':123}], 'count':1,'total':1})
   if action=='review':return route.fulfill(status=401,json={'error':'LOGIN'})
@@ -31,6 +33,9 @@ with sync_playwright() as p:
  page.get_by_role('button',name='확인',exact=True).click()
  page.get_by_text('대기 취소',exact=True).click()
  expect(page.locator('.hero progress')).to_have_count(0)
+ page.get_by_text('지금 백업하기',exact=True).click()
+ page.get_by_text('지금 백업하기 완료 · 3건').wait_for()
+ assert not page.get_by_text('자동 백업',exact=True).count()
  page.get_by_text('접수함',exact=True).click()
  page.get_by_text('접수함 열기').click()
  page.get_by_text('QA REPORT').wait_for()
@@ -38,5 +43,5 @@ with sync_playwright() as p:
  page.get_by_text('답변 저장').click()
  page.get_by_text('Google 로그인').wait_for()
  expect(page.get_by_text('QA REPORT')).to_have_count(0)
- assert actions==['otp','cancelJob','inbox','review']
+ assert actions==['otp','cancelJob','snapshot','inbox','review']
  print('Session expiry clears private data and pending cancellation is bound to its job')

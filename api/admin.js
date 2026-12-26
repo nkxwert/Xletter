@@ -76,8 +76,9 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
    const [state,archives,audit]=await Promise.all([root.get(),rows(root,'archives'),rows(root,'audit')])
    const data=state.data()||{}
    const {job,settings=defaults,lastSuccess,lastDrive,next,heartbeat,notifications,last,capacity}=data
-   const pending=job?{type:job.type,time:job.time,progress:job.progress,attempt:job.attempt}:null
-   return send(200,{settings,lastSuccess,lastDrive,next,heartbeat,notifications,last,capacity,job:pending,
+   const pending=job?{cancelable:job.attempt===0||job.lease<=now,type:job.type,time:job.time,progress:job.progress,attempt:job.attempt}:null
+   return send(200,{settings:{...settings,automatic:false,autoTrash:false},lastSuccess,lastDrive,notifications:!!env.BACKUP_DISCORD,last,capacity,job:pending,
+    missing:require('../backup/manual.cjs').missing(settings),
     archives:archives.map(({id,time,locations,protected:locked,parent,counts,size,trashed})=>({id,time,locations,protected:locked,parent:!!parent,counts:{Xletter:counts?.Xletter},size,trashed})),
     audit:audit.map(({action,time,ok,error,target,count,decision})=>({action,time,ok,error,target:target?.slice(0,8),count,decision})),scriptConfigured:!!(env.ADMIN_SCRIPT_SECRET&&env.APPS_SCRIPT_SECRET&&env.APPS_SCRIPT_URL),expires:session.expires.toMillis()})
   }
@@ -90,9 +91,13 @@ function handler(getRoot=control,oauth=()=>require('google-auth-library').OAuth2
    const value=await store().operation(action==='review'?'adminReview':'adminList',id,{admin:env.ADMIN_SCRIPT_SECRET,decision:b.decision,reply:b.reply})
    return send(200,value)
   }
-  await update(root,b)
+  const job=await update(root,b,true)
+  if(job){
+   const result=await require('../backup/worker.cjs').main({manual:job,control:()=>root,args:[]})
+   return send(200,{ok:result.ok,result})
+  }
   return send(200,{ok:true})
- }catch(e){return send(400,{error:['BUSY','VERIFY','INVALID'].includes(e.message)?e.message:'FAILED'})}
+ }catch(e){return send(400,{error:['BUSY','VERIFY','INVALID','BACKUP_SETUP'].includes(e.message)?e.message:'FAILED'})}
 }
 }
 module.exports=handler()

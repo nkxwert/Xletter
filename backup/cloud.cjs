@@ -21,7 +21,7 @@ function source(){
    const result={}
    for(const [i,name] of tables.entries()){
     const sheet=data.sheets.find(s=>s.properties.title===name)
-    if(!sheet||String(sheet.properties.sheetId??0)!==env[['XLETTER_SHEET_ID','Reports_ID','RandomLetters_ID'][i]])throw Error('SHEET')
+    if(!sheet||String(sheet.properties.sheetId??0)!==[env.XLETTER_SHEET_ID,env.REPORTS_ID||env.Reports_ID,env.RANDOMLETTERS_ID||env.RandomLetters_ID][i])throw Error('SHEET')
     const [header,...rows]=sheet.data[0].rowData
     const expected=[
      ['ID','Created at','Letter JSON'],

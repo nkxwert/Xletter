@@ -56,3 +56,25 @@ test('active job lease excludes a second worker',async()=>{
  await main(config)
  assert.equal(files.size,0)
 })
+test('manual execution takes the lock at click time and leaves no pending job on success or failure',async t=>{
+ const {state,root,config,files}=fixture()
+ const values={...config.env,SOURCE_ACCOUNT_JSON:'test',ASSET_PROJECT:'test',BOOK_ID:'test',XLETTER_SHEET_ID:'0',REPORTS_ID:'1',RANDOMLETTERS_ID:'2',DRIVE_CLIENT_ID:'test',DRIVE_CLIENT_SECRET:'test',DRIVE_A_FOLDER:'test',DRIVE_A_TOKEN:'test'}
+ const old={...process.env}
+ Object.assign(process.env,values)
+ t.after(()=>{for(const k of Object.keys(values))if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]})
+ state.settings.automatic=state.settings.autoTrash=true
+ const manual=await update(root,{action:'snapshot'},true)
+ assert.equal(state.settings.automatic,false)
+ assert.equal(state.settings.autoTrash,false)
+ await assert.rejects(update(root,{action:'snapshot'},true),/BUSY/)
+ const result=await main({...config,manual})
+ assert.equal(result.count,1)
+ assert.equal(state.job,null)
+ assert.equal(files.size,1)
+ await assert.rejects(main({...config,manual}),/LEASE/)
+ const check=await update(root,{action:'check'},true)
+ const failure=await main({...config,manual:check,env:{},drive:async()=>{throw Error('PRIVATE')}})
+ assert.equal(failure.error,'PRIVATE')
+ assert.equal(state.job,null)
+ assert.equal(files.size,1)
+})

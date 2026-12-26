@@ -21,7 +21,7 @@ with sync_playwright() as p:
   page.reload()
   page.get_by_text('지금 백업하기').wait_for()
   if width==390:page.screenshot(path='/tmp/x-home.png')
-  page.get_by_text('주기 및 운영 설정').click()
+  page.get_by_text('저장 및 운영 설정').click()
   page.get_by_text('저장소 및 연결 상태').click()
   page.locator('details.entry summary').click()
   page.get_by_text('복구 연습').wait_for()
