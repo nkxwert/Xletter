@@ -2,6 +2,7 @@ const {randomUUID}=require('node:crypto')
 const {control,slot,defaults}=require('../server/control')
 const {execute,load}=require('./engine.cjs')
 const {source,drive}=require('./cloud.cjs')
+const driveStatus=require('../lib/driveStatus.cjs')
 const {recover}=require('./archive.cjs')
 const env=process.env
 const day=86400000
@@ -16,7 +17,11 @@ async function main({manual,control:connect=control,source:readSource=source,dri
  const env=config,source=readSource,drive=openDrive
  const key=Buffer.from(env.BACKUP_KEY||'','base64')
  if(manual?.type!=='check'&&(key.length!==32||env.BACKUP_POLICY_APPROVED!=='yes'))throw Error('CONFIG')
- const drives={},getDrive=async n=>drives[n]??=await drive(n)
+ let activeDrive
+ const drives={},getDrive=async n=>{
+  activeDrive=n
+  return drives[n]??=await drive(n)
+ }
  const list=async()=> (await archives.get()).docs.map(d=>({id:d.id,...d.data()}))
  const [cmd,id,path,selected]=args
  if(cmd){
@@ -74,9 +79,9 @@ async function main({manual,control:connect=control,source:readSource=source,dri
  let capacity={}
  try{
   if(job.attempt>3)throw Error('TIMEOUT')
-  const count=await execute({job,s,list:job.type==='check'?[]:await list(),getDrive,source,key,progress,save,guard:()=>locked(tx=>tx.update(root,{'job.lease':Date.now()+leaseMs}))})
+  const count=job.type==='check'?undefined:await execute({job,s,list:await list(),getDrive,source,key,progress,save,guard:()=>locked(tx=>tx.update(root,{'job.lease':Date.now()+leaseMs}))})
   if(Number.isInteger(count))result.count=count
-  for(const n of ['A','B']){
+  for(const n of [s.primary,s.primary==='A'?'B':'A']){
    if(!env['DRIVE_'+n+'_TOKEN']&&n!==s.primary)continue
    let q
    try{q=await (await getDrive(n)).capacity()}
@@ -94,7 +99,10 @@ async function main({manual,control:connect=control,source:readSource=source,dri
   result.ok=true
  }catch(e){
   result.ok=false
-  result.error=['LEASE','FULL','HASH','ASSET','CHAIN','SHEET','PRIVATE','ROWS','MISSING','CHANGED','PROTECTED','QUOTA','FORMULA','ALERT','TIMEOUT'].includes(e.message)?e.message:'CONNECTION'
+  if(Object.hasOwn(driveStatus,e.message)){
+   result.error=e.message
+   if(['A','B'].includes(activeDrive))result.drive=activeDrive
+  }else result.error=['LEASE','FULL','HASH','ASSET','CHAIN','SHEET','PRIVATE','ROWS','MISSING','CHANGED','PROTECTED','QUOTA','FORMULA','ALERT','TIMEOUT'].includes(e.message)?e.message:'CONNECTION'
  }
  const retry=!manual&&!result.ok&&job.type!=='trash'&&job.attempt<3&&!['FULL','PROTECTED','PRIVATE'].includes(result.error)
  await locked(tx=>{

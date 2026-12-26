@@ -1,3 +1,4 @@
+import driveStatus from './lib/driveStatus.cjs'
 import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 if(location.search||location.hash)history.replaceState(null,'',location.pathname)
@@ -5,6 +6,7 @@ const date=n=>n?new Date(n).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:
 const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':(n/1048576).toFixed(1)+' MB'
 const labels={cancelJob:'대기 취소',snapshot:'지금 백업하기',check:'저장소 확인',copyAll:'전체 복사',copy:'복사',drill:'복구 연습',verify:'검증',trash:'휴지통',protect:'보호 변경',settings:'설정 저장',review:'처리',inbox:'접수함',login:'로그인',denied:'인증 실패',restore:'격리 복구',export:'내보내기'}
 const descriptions={cancelJob:'아직 실행하지 않은 요청만 취소합니다.',protect:'백업 보호 상태를 변경합니다. 보호를 해제하면 설정한 보관 기간이 지난 뒤 자동 이동 대상이 될 수 있어요.',copy:'다른 계정에 기준본까지 복사합니다. 원본은 유지됩니다.',copyAll:'현재 기본 저장소의 모든 백업을 다른 계정으로 복사합니다.',drill:'최신 삭제 기록을 대조해 복구 가능한 편지 수만 확인합니다.',trash:'이 백업의 모든 사본을 Drive 휴지통으로 옮깁니다. Google이 휴지통에서 영구 삭제할 수 있습니다.',verify:'암호화 파일과 첨부물의 무결성을 검사합니다.',snapshot:'기본 저장소에 전체 백업을 요청합니다.',approve:'작성자 권한을 확인했나요? 접수 후 10일이 지나면 삭제 대상이 됩니다.',dismiss:'다른 신고도 검토했나요? 숨김 해제 후 링크로 다시 열 수 있습니다.',hide:'편지를 숨깁니다.',revoke:'삭제 승인을 취소합니다.'}
+const failure=r=>[r.drive&&'Drive '+r.drive,r.error,driveStatus[r.error]].filter(Boolean).join(' · ')
 const errors={BACKUP_SETUP:'Vercel의 백업 설정을 확인하세요. 아직 실행되지 않았어요.',SETUP:'관리자 계정과 저장소 설정이 필요해요.',SCRIPT:'Apps Script 관리자 연결을 확인해 주세요.',BUSY:'진행 중인 작업이 끝난 뒤 다시 시도해 주세요.',VERIFY:'저장소 확인을 먼저 실행해 주세요.',INVALID:'입력값을 확인해 주세요.',FAILED:'설정과 권한을 확인해 주세요.',OTP:'새 인증 코드를 입력하세요. 5회 실패 시 5분 후 다시 시도하세요.',LOGIN:'등록된 Google 계정으로 로그인하세요.'}
 function Config({s,run}){
  const [v,set]=useState(s)
@@ -94,7 +96,7 @@ function App(){
     show(inbox)
    }
    if(await refresh()){
-    if(result.result)msg(result.ok?labels[action]+' 완료'+(result.result.count!=null?' · '+result.result.count+'건':''):'작업 실패 · '+result.result.error)
+    if(result.result?.ok)msg(labels[action]+' 완료'+(result.result.count!=null?' · '+result.result.count+'건':''))
     else if(['settings','review','protect'].includes(action))msg('변경 사항을 저장했어요.')
    }
   }catch(e){if(request===version.current)fail(e)}finally{wait(false)}
@@ -121,7 +123,7 @@ function App(){
  {data.missing.includes('BACKUP_POLICY_APPROVED')&&<small>보관 및 파기 정책을 확정하고 이용자에게 고지한 후에만 백업을 승인하세요.</small>}
  </details>}
  <Config key={JSON.stringify(s)} s={s} run={run}/>
- {last?.ok===false&&<aside className="warn">{labels[last.action]} 실패 · {last.error}</aside>}
+ {last?.ok===false&&<aside className="warn">{labels[last.action]} 실패 · {failure(last)}</aside>}
  <details><summary>저장소 및 연결 상태</summary>
  <div className="row"><b>실행 방식</b><small>관리자 직접 실행</small></div>
  <div className="row"><b>신고·답변</b><small>{data.scriptConfigured?'설정 등록됨':'Apps Script 설정 필요'}</small></div>

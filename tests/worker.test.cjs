@@ -78,3 +78,14 @@ test('manual execution takes the lock at click time and leaves no pending job on
  assert.equal(state.job,null)
  assert.equal(files.size,1)
 })
+test('manual Drive check checks space once, never reads letters and names the failing account',async()=>{
+ const {root,config,state}=fixture()
+ let calls=0
+ const now=Date.now()
+ const manual=state.job={type:'check',id:'unit',owner:'unit',manual:true,attempt:1,lease:now+310000}
+ const result=await main({...config,manual,source:()=>{throw Error('unexpected')},drive:async()=>({capacity:async()=>{calls++;throw Error('DRIVE_FOLDER')}})})
+ assert.equal(calls,1)
+ assert.equal(result.drive,'A')
+ assert.equal(result.error,'DRIVE_FOLDER')
+ assert.equal(state.job,null)
+})
