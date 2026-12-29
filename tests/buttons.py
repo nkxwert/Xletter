@@ -6,6 +6,18 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':790},is_mobile=width<500,has_touch=True)
   page.set_default_timeout(8000)
   page.goto(root)
+  page.wait_for_selector('#hero .red')
+  def transparent():
+   assert page.locator('button,a[href],summary,[role=button],[role=switch]').evaluate_all(
+    "els=>els.length>0&&els.every(el=>getComputedStyle(el).webkitTapHighlightColor==='rgba(0, 0, 0, 0)')")
+  transparent()
+  page.keyboard.press('Tab')
+  assert page.evaluate("document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle!=='none'")
+  if page.locator('#mailbox').count():
+   page.tap('#mailbox')
+   page.wait_for_selector('.letterSeal')
+   transparent()
+   page.tap('.postOffice .close')
   page.tap('#hero .red')
   page.tap('#zoom [aria-label="확대"]')
   sheet=page.locator('#sheet')
@@ -15,9 +27,19 @@ with sync_playwright() as p:
    assert transform==sheet.evaluate('s=>s.style.transform')
   btn=page.locator('button[data-mode=pen]')
   check="""b=>{b.click();b.click();return b.getAnimations().filter(a=>a.effect.getTiming().duration===240).length}"""
+  transparent()
   assert btn.evaluate(check)==1
   page.wait_for_timeout(400)
   page.emulate_media(reduced_motion='reduce')
   assert btn.evaluate(check)==0
+  page.click('button[data-mode=text]')
+  page.fill('#sheet textarea','편지 내용')
+  assert page.locator('#sheet textarea').evaluate("el=>{el.select();return el.selectionEnd-el.selectionStart===el.value.length}")
+  page.route('**/api/admin*',lambda r:r.fulfill(status=401,json={'error':'LOGIN'}))
+  page.goto(root+'admin')
+  page.wait_for_selector('a.login')
+  transparent()
+  page.goto(root+'kakao.html')
+  transparent()
   page.close()
  print('Button feedback, repeated taps, reduced motion and sheet zoom passed')

@@ -1,3 +1,4 @@
+button,a[href],summary,[role="button"],[role="switch"],input:is([type="button"],[type="submit"],[type="reset"]){-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:no-preference){
  button:enabled:active{scale:.95;transition-duration:65ms}
  button.red:enabled:active{box-shadow:0 1px 0 #791d26,0 3px 9px #0003}
