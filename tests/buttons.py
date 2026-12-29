@@ -8,8 +8,10 @@ with sync_playwright() as p:
   page.goto(root)
   page.wait_for_selector('#hero .red')
   def transparent():
-   assert page.locator('button,a[href],summary,[role=button],[role=switch]').evaluate_all(
-    "els=>els.length>0&&els.every(el=>getComputedStyle(el).webkitTapHighlightColor==='rgba(0, 0, 0, 0)')")
+   missed=page.evaluate("""()=>[...document.querySelectorAll('html,body,body *')].filter(el=>
+    ['', '::before', '::after'].some(part=>getComputedStyle(el,part||null).webkitTapHighlightColor!=='rgba(0, 0, 0, 0)')
+   ).map(el=>el.localName+'#'+el.id)""")
+   assert not missed,missed[:15]
   transparent()
   page.keyboard.press('Tab')
   assert page.evaluate("document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle!=='none'")
@@ -24,6 +26,7 @@ with sync_playwright() as p:
   transform=sheet.evaluate('s=>s.style.transform')
   for mode in ['move','text','pen','design','pen']:
    page.tap('button[data-mode='+mode+']')
+   transparent()
    assert transform==sheet.evaluate('s=>s.style.transform')
   btn=page.locator('button[data-mode=pen]')
   check="""b=>{b.click();b.click();return b.getAnimations().filter(a=>a.effect.getTiming().duration===240).length}"""
