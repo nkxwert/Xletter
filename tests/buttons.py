@@ -50,6 +50,22 @@ with sync_playwright() as p:
   page.click('button[data-mode=text]')
   page.fill('#sheet textarea','편지 내용')
   assert page.locator('#sheet textarea').evaluate("el=>{el.select();return el.selectionEnd-el.selectionStart===el.value.length}")
+  page.emulate_media(reduced_motion='no-preference')
+  share=page.locator('#share')
+  assert share.evaluate('''b=>{
+    const s=getComputedStyle(b), d=document.querySelector('#sharing')
+    window.openCount=0
+    const show=d.showModal.bind(d)
+    d.showModal=()=>{openCount++;show()}
+    b.click();b.click()
+    return !d.open && s.backgroundColor==='rgb(169, 44, 50)' && s.boxShadow==='none' &&
+      b.getAnimations().filter(a=>a.effect.getTiming().duration===240).length===1
+  }''')
+  page.wait_for_selector('#sharing[open]')
+  assert page.evaluate('openCount===1')
+  page.click('#sharing .close')
+  page.emulate_media(reduced_motion='reduce')
+  assert share.evaluate("b=>{b.click();return document.querySelector('#sharing').open}")
   page.route('**/api/admin*',lambda r:r.fulfill(status=401,json={'error':'LOGIN'}))
   page.goto(root+'admin')
   page.wait_for_selector('a.login')

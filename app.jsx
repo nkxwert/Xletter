@@ -546,8 +546,22 @@ function showPeriod(){
 }
 expiryForm.oninput=expiryForm.onchange=showPeriod
 $('#secure').onchange=()=>$('#secureHelp').hidden=!$('#secure').checked
-$('#share').onclick=()=>{
- if(pending)return
+let pressingShare=false
+$('#share').onclick=async e=>{
+ const button=e.currentTarget
+ if(pending||pressingShare||sharing.open)return
+ if(button.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  pressingShare=true
+  const before=mode
+  try{
+   await button.animate([
+    {transform:'scale(1)'},{transform:'scale(.94)',filter:'brightness(1.13)',offset:.34},
+    {transform:'scale(1.02)',offset:.77},{transform:'scale(1)'}
+   ],{duration:240,easing:'ease-out'}).finished
+  }catch{return}
+  finally{pressingShare=false}
+  if(studio.hidden||mode!==before||button.hidden||document.hidden||document.querySelector('dialog[open]'))return
+ }
  if(!input.value.trim()&&!strokes.length){warn('글이나 손글씨를 먼저 남겨주세요.');return}
  owner.hidden=true;owner.open=false
  $('#saveOwner').hidden=$('#retry').hidden=true
