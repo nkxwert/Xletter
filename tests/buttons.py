@@ -20,7 +20,19 @@ with sync_playwright() as p:
    page.wait_for_selector('.letterSeal')
    transparent()
    page.tap('.postOffice .close')
-  page.tap('#hero .red')
+  primary=page.locator('#hero .red')
+  assert primary.evaluate("el=>getComputedStyle(el).backgroundColor")=='rgb(216, 38, 46)'
+  primary.hover()
+  page.wait_for_timeout(250)
+  before=primary.bounding_box()
+  page.mouse.down()
+  page.wait_for_timeout(160)
+  pressed=primary.bounding_box()
+  assert abs(pressed['y']-before['y']-5)<.1 and pressed['width']==before['width']
+  assert primary.evaluate("el=>getComputedStyle(el).scale==='none'&&getComputedStyle(el).boxShadow.includes('0px 1px')")
+  page.mouse.up()
+  page.wait_for_selector('#share')
+
   page.tap('#zoom [aria-label="확대"]')
   sheet=page.locator('#sheet')
   transform=sheet.evaluate('s=>s.style.transform')

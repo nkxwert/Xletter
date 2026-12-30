@@ -2,10 +2,9 @@
 button,summary,[role="button"],[role="switch"]{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:no-preference){
  button:enabled:active{scale:.95;transition-duration:65ms}
- button.red:enabled:active{box-shadow:0 1px 0 #791d26,0 3px 9px #0003}
  #modes button.chosen,.eraseModes button[aria-pressed=true]{translate:0 -2px}
  .ln-color.active,#choices button.chosen{scale:1.07}
- :is(.red,#share,#modes button).lit{position:relative}
+ #modes button.lit{position:relative}
  button.lit::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
  background:radial-gradient(circle at var(--tap-x) var(--tap-y),#ffe3a880,transparent 74%);
  animation:tapLight .32s ease-out forwards}
@@ -20,4 +19,27 @@ button,summary,[role="button"],[role="switch"]{-webkit-user-select:none;user-sel
 @media (prefers-reduced-motion:reduce){
  button{transition:none!important}
  button:enabled:active{filter:brightness(.88)}
+}
+
+/* Keep the control's layout box fixed while its face travels down to the base. */
+:is(button.red,#studio #share,#scene #mailbox){
+ --face:#d8262e;--over:#e4343c;--base:#8e1219;--depth:6px;--travel:5px;
+ border:0;border-radius:999px;background:var(--face);color:#fff;
+ font-weight:700;letter-spacing:-.02em;line-height:1.3;
+ touch-action:manipulation;
+ box-shadow:inset 0 2px #ffffff47,0 var(--depth) var(--base),0 14px 22px #0005;
+ transition:translate .1s,box-shadow .1s,background-color .15s
+}
+#scene #hero>button.red{padding:17px 34px;height:auto;font-size:clamp(18px,4.8vw,21px)}
+#studio #share{--depth:4px;--travel:3px}
+#scene #mailbox{--face:#193652;--over:#254965;--base:#0d1b2b}
+@media (hover:hover) and (pointer:fine){
+ :is(button.red,#studio #share,#scene #mailbox):enabled:hover{background:var(--over);filter:none;translate:none}
+}
+:is(button.red,#studio #share,#scene #mailbox):enabled:active{
+ scale:none;translate:0 var(--travel);
+ box-shadow:inset 0 2px #fff3,0 1px var(--base),0 4px 8px #0005
+}
+@media(prefers-reduced-motion:reduce){
+ :is(button.red,#studio #share,#scene #mailbox):enabled:active{translate:none}
 }
